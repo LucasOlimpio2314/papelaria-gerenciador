@@ -204,6 +204,14 @@ namespace papelaria_gerenciador.Formularios
 
         private string FormaPagamento => VendaDAO.FormasPagamento[segPagamento.Selecionado];
 
+        private string PagamentoPorExtenso() => segPagamento.Selecionado switch
+        {
+            0 => "em dinheiro",
+            1 => "no cartão de débito",
+            2 => "no cartão de crédito",
+            _ => "no PIX",
+        };
+
         // ------------------------------------------------------------------ dados
         private void CarregarClientes()
         {
@@ -298,6 +306,11 @@ namespace papelaria_gerenciador.Formularios
 
         private void Adicionar(Produto p, int qtd)
         {
+            if (qtd <= 0)
+            {
+                Erro("A quantidade precisa ser maior que zero.", txtBusca);
+                return;
+            }
             var existente = _carrinho.FirstOrDefault(i => i.IdProduto == p.IdProduto);
             var total = qtd + (existente?.Quantidade ?? 0);
             if (total > p.Quantidade)
@@ -405,7 +418,7 @@ namespace papelaria_gerenciador.Formularios
             }
 
             var total = Total;
-            var resposta = MessageBox.Show(this, $"Confirmar a venda de {total:C2} no {segPagamento.Texto.ToLower()}?",
+            var resposta = MessageBox.Show(this, $"Confirmar a venda de {total:C2} {PagamentoPorExtenso()}?",
                 "Finalizar venda", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (resposta != DialogResult.Yes) return;
 

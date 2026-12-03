@@ -81,6 +81,9 @@ namespace papelaria_gerenciador.Formularios
 
         private void MostrarVisao()
         {
+            // recria as colunas a cada troca, senão a grade reaproveita colunas de mesmo nome fora de ordem
+            dgv.DataSource = null;
+            dgv.Columns.Clear();
             dgv.DataSource = _dados[segVisao.Selecionado];
             FormatarMoeda(dgv, "Faturamento", "Ticket médio", "Desconto", "Descontos");
             FormatarData(dgv, "Dia", "dd/MM/yyyy (ddd)");

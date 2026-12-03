@@ -365,9 +365,9 @@ namespace papelaria_gerenciador.Formularios
             Tema.EstilizarBotaoPrimario(confirmar);
             confirmar.Click += (_, _) =>
             {
-                if (txt.Text.Trim().Length == 0)
+                if (txt.Text.Trim().Length < 5)
                 {
-                    erro.Text = "Preencha este campo para continuar.";
+                    erro.Text = "Escreva pelo menos 5 letras para continuar.";
                     txt.Focus();
                     return;
                 }

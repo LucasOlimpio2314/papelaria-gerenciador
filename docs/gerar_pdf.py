@@ -1,8 +1,13 @@
-"""Gera o documento de modelagem (MER + Modelo Físico) em HTML e PDF.
+"""Gera o documento de modelagem (MER + Modelo Físico) em HTML e PDF, no padrão ABNT/UNINOVE.
 
-O dicionário de dados é lido do próprio banco `papelaria` (information_schema),
-garantindo que o documento corresponda exatamente ao script SQL.
-Uso (PowerShell):  $env:MYSQL_PWD = "SUA_SENHA"; python docs/gerar_pdf.py
+O dicionário de dados é lido do próprio banco (information_schema), garantindo que o
+documento corresponda exatamente ao script SQL.
+Uso (PowerShell):
+    $env:MYSQL_PWD = "SUA_SENHA"            # senha do root do MySQL
+    $env:PAPELARIA_DB = "papelaria"         # banco criado pelo banco/papelaria.sql
+    $env:PAPELARIA_PROFESSOR = "Nome"       # professor da disciplina (capa)
+    $env:PAPELARIA_REPO = "https://github.com/..."   # opcional, folha de rosto
+    python docs/gerar_pdf.py
 """
 import html
 import math
@@ -15,6 +20,8 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 DOCS = Path(__file__).resolve().parent
 HTML_OUT = DOCS / "modelagem.html"
 PDF_OUT = DOCS / "Modelagem_Papelaria.pdf"
+# banco lido para o dicionário de dados (use um banco criado pelo banco/papelaria.sql)
+DB = os.environ.get("PAPELARIA_DB", "papelaria")
 E = html.escape
 
 
@@ -33,37 +40,37 @@ def query(sql):
 # ----------------------------------------------------------------------------
 # Metadados do banco
 # ----------------------------------------------------------------------------
-cols = query("""
+cols = query(f"""
 SELECT table_name, column_name, column_type, is_nullable, column_key,
        column_default, extra, column_comment, generation_expression
-FROM information_schema.columns WHERE table_schema='papelaria'
+FROM information_schema.columns WHERE table_schema='{DB}'
   AND table_name IN (SELECT table_name FROM information_schema.tables
-                     WHERE table_schema='papelaria' AND table_type='BASE TABLE')
+                     WHERE table_schema='{DB}' AND table_type='BASE TABLE')
 ORDER BY table_name, ordinal_position""")
-fks = query("""
+fks = query(f"""
 SELECT table_name, column_name, referenced_table_name, referenced_column_name, constraint_name
 FROM information_schema.key_column_usage
-WHERE table_schema='papelaria' AND referenced_table_name IS NOT NULL""")
-rules = {r[0]: (r[1], r[2]) for r in query("""
+WHERE table_schema='{DB}' AND referenced_table_name IS NOT NULL""")
+rules = {r[0]: (r[1], r[2]) for r in query(f"""
 SELECT constraint_name, update_rule, delete_rule FROM information_schema.referential_constraints
-WHERE constraint_schema='papelaria'""")}
-checks = query("""
+WHERE constraint_schema='{DB}'""")}
+checks = query(f"""
 SELECT tc.table_name, cc.constraint_name, cc.check_clause
 FROM information_schema.check_constraints cc
 JOIN information_schema.table_constraints tc
   ON tc.constraint_name = cc.constraint_name AND tc.constraint_schema = cc.constraint_schema
-WHERE cc.constraint_schema='papelaria' ORDER BY tc.table_name""")
-uniques = query("""
+WHERE cc.constraint_schema='{DB}' ORDER BY tc.table_name""")
+uniques = query(f"""
 SELECT tc.table_name, tc.constraint_name, GROUP_CONCAT(k.column_name ORDER BY k.ordinal_position)
 FROM information_schema.table_constraints tc
 JOIN information_schema.key_column_usage k
   ON k.constraint_name = tc.constraint_name AND k.table_name = tc.table_name AND k.table_schema = tc.table_schema
-WHERE tc.table_schema='papelaria' AND tc.constraint_type='UNIQUE'
+WHERE tc.table_schema='{DB}' AND tc.constraint_type='UNIQUE'
 GROUP BY tc.table_name, tc.constraint_name""")
 pks = {}
-for t, c, *_ in query("""
+for t, c, *_ in query(f"""
 SELECT k.table_name, k.column_name FROM information_schema.key_column_usage k
-WHERE k.table_schema='papelaria' AND k.constraint_name='PRIMARY' ORDER BY k.ordinal_position"""):
+WHERE k.table_schema='{DB}' AND k.constraint_name='PRIMARY' ORDER BY k.ordinal_position"""):
     pks.setdefault(t, []).append(c)
 
 tables = {}
@@ -91,6 +98,8 @@ TABLE_DESC = {
     "itens_pedido_compra": "Associativa N:N Pedido de Compra ↔ Produto (itens comprados).",
     "movimentacoes_estoque": "Histórico de entradas e saídas de estoque, com origem (venda, compra, ajuste...).",
     "auditoria": "Registro das operações realizadas pelos usuários (diferencial).",
+    "versao_sistema": "Versão atual do banco (linha única), usada pelo versionamento automático do sistema.",
+    "versao_sistema_historico": "Registro de cada versão do banco aplicada pelo sistema, com resultado e duração.",
 }
 COL_DESC = {
     "nome": "Nome", "login": "Nome de acesso (único)", "senha_hash": "Hash SHA-256 da senha",
@@ -115,7 +124,25 @@ COL_DESC = {
 }
 
 
+# descrições que dependem da tabela (mesmo nome de coluna com outro significado)
+COL_DESC_T = {
+    ("versao_sistema", "id"): "Identificador da linha única (sempre 1)",
+    ("versao_sistema", "maior"): "Número MAIOR da versão (mudança grande)",
+    ("versao_sistema", "menor"): "Número MENOR da versão (funcionalidade nova)",
+    ("versao_sistema", "correcao"): "Número de CORREÇÃO da versão (ajuste)",
+    ("versao_sistema", "atualizado_em"): "Data/hora da última atualização do banco",
+    ("versao_sistema_historico", "versao"): "Versão aplicada (ex.: 1.0.2)",
+    ("versao_sistema_historico", "descricao"): "O que a versão alterou no banco",
+    ("versao_sistema_historico", "sucesso"): "Indica se a versão foi aplicada sem erro",
+    ("versao_sistema_historico", "erro"): "Mensagem de erro, quando houver",
+    ("versao_sistema_historico", "tempo_ms"): "Duração da execução em milissegundos",
+    ("versao_sistema_historico", "executado_em"): "Data/hora da execução",
+}
+
+
 def col_desc(t, c):
+    if (t, c["name"]) in COL_DESC_T:
+        return COL_DESC_T[(t, c["name"])]
     if (t, c["name"]) in fk_map:
         rt = fk_map[(t, c["name"])][0]
         base = f"FK → {rt}"
@@ -374,27 +401,95 @@ def physical_svg():
 
 
 # ============================================================================
-# 3) DOCUMENTO
+# 3) DOCUMENTO (formatação ABNT NBR 14724 / padrão UNINOVE)
 # ============================================================================
+AUTOR = "LUCAS BARRETO OLIMPIO"
+RA = "924100328"
+PROFESSOR = os.environ.get("PAPELARIA_PROFESSOR", "")
+DISCIPLINA = "Programação Visual"
+CURSO = "Bacharelado em Ciência da Computação"
+UNIDADE = "Campus Memorial"
+PERIODO = "Segundo Semestre de 2026"
+TITULO = "SISTEMA GERENCIADOR DE PAPELARIA"
+SUBTITULO = "MODELAGEM DO BANCO DE DADOS: MER E MODELO FÍSICO"
+REPOSITORIO = os.environ.get("PAPELARIA_REPO", "")
+LOGO = (DOCS / "uninove.png").as_uri()
+
 CSS = """
-@page { size: A4; margin: 16mm 14mm 16mm 14mm; }
-@page paisagem { size: A4 landscape; margin: 10mm; }
+@page { size: A4; margin: 30mm 20mm 20mm 30mm; }
+@page txt {
+  @top-right { content: counter(page); font-family: "Times New Roman", serif; font-size: 10pt;
+               vertical-align: top; padding-top: 20mm; }
+}
+@page paisagem {
+  size: A4 landscape; margin: 25mm 20mm 20mm 25mm;
+  @top-right { content: counter(page); font-family: "Times New Roman", serif; font-size: 10pt;
+               vertical-align: top; padding-top: 12mm; }
+}
 * { box-sizing: border-box; }
-body { font-family: "Segoe UI", Arial, sans-serif; color: #1f2933; font-size: 10.5pt; line-height: 1.45; margin: 0; }
-h1, h2, h3 { color: #143d59; }
-h2 { font-size: 16pt; border-bottom: 2px solid #143d59; padding-bottom: 4px; margin: 0 0 10px; break-after: avoid; }
-h3 { font-size: 12pt; margin: 16px 0 6px; break-after: avoid; }
-p { margin: 6px 0; text-align: justify; }
-section { break-before: page; }
-.capa { height: 260mm; display: flex; flex-direction: column; justify-content: space-between; break-before: auto; }
-.capa .topo { border-top: 10px solid #143d59; padding-top: 18px; font-size: 11pt; color: #52606d; letter-spacing: .5px; }
-.capa h1 { font-size: 30pt; margin: 0 0 8px; line-height: 1.15; }
-.capa .sub { font-size: 14pt; color: #1f5d85; }
-.capa table { width: 100%; font-size: 10.5pt; }
-.capa td { padding: 5px 8px; border-bottom: 1px solid #d9dde2; }
-.capa td:first-child { width: 32%; color: #52606d; }
-.paisagem { page: paisagem; break-before: page; }
-.paisagem h2 { margin-bottom: 4px; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; color: #000;
+       margin: 0; text-align: justify; hyphens: auto; }
+p { margin: 0; text-indent: 1.25cm; orphans: 2; widows: 2; }
+b, strong { font-weight: bold; }
+code, .mono { font-family: "Courier New", Courier, monospace; font-size: 10pt; }
+ul, ol { margin: 0 0 0 1.25cm; padding-left: 0.6cm; }
+li { margin: 0; }
+
+/* ---- pré-textuais ---- */
+.folha { height: 247mm; position: relative; text-align: center; break-after: page; }
+.folha p { text-indent: 0; }
+.bloco { position: absolute; left: 0; right: 0; }
+.capa .logo { width: 38mm; margin: 0 auto 2mm; display: block; }
+.caps { text-transform: uppercase; }
+.negrito { font-weight: bold; }
+.espaco-antes { margin-top: 12pt; }
+.nomes p { display: flex; justify-content: space-between; margin: 0 0 0 1.5cm; }
+.natureza { margin-left: 8cm; text-align: justify; line-height: 1.0; }
+.natureza p { margin-bottom: 4pt; text-align: left; }
+.natureza p:first-child { text-align: justify; }
+.paragrafo { text-align: justify; text-indent: 1.25cm !important; line-height: 1.5; }
+.direita { text-align: right; }
+.assinatura { margin: 14mm 0 0 auto; width: 8cm; border-top: 1px solid #000; padding-top: 2pt; text-align: right; }
+.pre { break-before: page; }
+.pre h1 { text-align: center; }
+.resumo p { text-indent: 0; line-height: 1.0; }
+.palavras { margin-top: 12pt; }
+
+/* ---- títulos ---- */
+h1, h2, h3, h6 { font-size: 12pt; font-weight: bold; margin: 0; line-height: 1.5; text-align: left; break-after: avoid; }
+h1 { text-transform: uppercase; margin-bottom: 18pt; }
+.txt { page: txt; }
+.txt h1 { break-before: page; }
+h2 { margin: 18pt 0 12pt; }
+h3 { font-weight: normal; font-style: italic; margin: 12pt 0 6pt; }
+
+/* ---- listas e sumário ---- */
+.item { display: flex; align-items: baseline; text-indent: 0; line-height: 1.5; text-align: left; }
+.item .rot { max-width: 85%; }
+.item .pontos { flex: 1; border-bottom: 1.2px dotted #000; margin: 0 3pt; transform: translateY(-3pt); }
+.item.n1 { font-weight: bold; text-transform: uppercase; }
+.item.n2 { padding-left: 0; }
+.siglas { border-collapse: collapse; }
+.siglas td { padding: 0 12pt 0 0; vertical-align: top; line-height: 1.5; text-align: left; }
+
+/* ---- ilustrações e quadros ---- */
+h6.cap { font-weight: normal; line-height: 1.0; margin: 12pt 0 4pt; text-align: center; }
+.fonte { font-size: 10pt; line-height: 1.0; text-indent: 0; margin: 4pt 0 12pt; text-align: left; }
+.nota { font-size: 10pt; line-height: 1.0; text-indent: 0; margin: -8pt 0 12pt; text-align: justify; }
+.quadro { break-inside: auto; }
+table.q { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.15; text-align: left;
+          table-layout: fixed; overflow-wrap: break-word; }
+table.q .mono { overflow-wrap: anywhere; }
+.nota, .referencias p, .item .rot { overflow-wrap: anywhere; }
+.desc-tabela { margin-top: 12pt; break-after: avoid; }
+table.q th, table.q td { border: 0.6pt solid #000; padding: 2pt 4pt; vertical-align: top; }
+table.q th { font-weight: bold; background: #ededed; }
+table.q tr { break-inside: avoid; }
+table.q thead { display: table-header-group; }
+table.q td.mono, table.q .mono { font-size: 8pt; }
+.paisagem { page: paisagem; break-before: page; break-after: page; }
+.paisagem h6.cap { margin-top: 0; }
 .diagram { width: 100%; height: auto; display: block; }
 .diagram .lines line, .diagram .lines polyline { stroke: #3e4c59; stroke-width: 1.4; fill: none; }
 .diagram line.attr { stroke: #7b8794; stroke-width: 1; }
@@ -414,22 +509,8 @@ section { break-before: page; }
 .diagram .col { font-size: 11px; fill: #1f2933; }
 .diagram .colpk { font-size: 11px; fill: #1f2933; font-weight: bold; text-decoration: underline; }
 .diagram .ctype { font-size: 9.5px; fill: #7b8794; }
-.legenda { font-size: 8.5pt; color: #52606d; margin-top: 4px; }
-.legenda b { color: #1f2933; }
-table.dd { width: 100%; border-collapse: collapse; font-size: 8.6pt; margin: 4px 0 10px; break-inside: auto; }
-table.dd th { background: #143d59; color: #fff; text-align: left; padding: 4px 6px; font-weight: 600; }
-table.dd td { border-bottom: 1px solid #d9dde2; padding: 3px 6px; vertical-align: top; }
-table.dd tr { break-inside: avoid; }
-table.dd td.mono, .mono { font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; }
-.tbloc { break-inside: avoid; }
-.tbloc .desc { margin: 0 0 2px; color: #52606d; font-size: 9.5pt; }
-.ent-list { columns: 2; column-gap: 22px; font-size: 9.6pt; }
-.ent-list p { break-inside: avoid; margin: 0 0 7px; text-align: left; }
+.referencias p { text-indent: 0; text-align: left; line-height: 1.0; margin-bottom: 12pt; }
 .pk { text-decoration: underline; font-weight: bold; }
-.box { border-left: 5px solid #1f5d85; background: #eef5fb; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
-ul { margin: 4px 0 6px 18px; padding: 0; } li { margin: 2px 0; }
-code { font-family: Consolas, monospace; font-size: 9pt; background: #f4f6f8; padding: 0 3px; border-radius: 3px; }
-pre { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f6f8; padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; }
 """
 
 ENTITY_ATTRS = [
@@ -443,22 +524,93 @@ CARD_ROWS = [
     ("CLIENTE", "realiza", "VENDA", "1:N", "Um cliente realiza zero ou mais vendas; uma venda pode não ter cliente identificado (consumidor)."),
     ("USUÁRIO", "registra", "VENDA", "1:N", "Toda venda é registrada por exatamente um usuário (vendedor)."),
     ("USUÁRIO", "gera", "AUDITORIA", "1:N", "Cada operação auditada pode estar associada a um usuário."),
-    ("VENDA", "contém", "PRODUTO", "N:N", "Uma venda contém um ou mais produtos; um produto aparece em várias vendas → <b>itens_venda</b>."),
-    ("FORNECEDOR", "fornece", "PRODUTO", "N:N", "Um fornecedor fornece vários produtos e um produto pode ter vários fornecedores → <b>fornecedores_produtos</b>."),
-    ("PROMOÇÃO", "aplica-se", "PRODUTO", "N:N", "Uma promoção abrange vários produtos e um produto participa de várias promoções → <b>promocoes_produtos</b>."),
-    ("PEDIDO DE COMPRA", "inclui", "PRODUTO", "N:N", "Um pedido inclui um ou mais produtos; um produto aparece em vários pedidos → <b>itens_pedido_compra</b>."),
+    ("VENDA", "contém", "PRODUTO", "N:N", "Uma venda contém um ou mais produtos; um produto aparece em várias vendas (itens_venda)."),
+    ("FORNECEDOR", "fornece", "PRODUTO", "N:N", "Um fornecedor fornece vários produtos e um produto pode ter vários fornecedores (fornecedores_produtos)."),
+    ("PROMOÇÃO", "aplica-se", "PRODUTO", "N:N", "Uma promoção abrange vários produtos e um produto participa de várias promoções (promocoes_produtos)."),
+    ("PEDIDO DE COMPRA", "inclui", "PRODUTO", "N:N", "Um pedido inclui um ou mais produtos; um produto aparece em vários pedidos (itens_pedido_compra)."),
     ("CATEGORIA", "classifica", "PRODUTO", "1:N", "Todo produto pertence a exatamente uma categoria."),
     ("PRODUTO", "possui", "ESTOQUE", "1:1", "Cada produto possui exatamente um registro de saldo de estoque."),
     ("FORNECEDOR", "recebe", "PEDIDO DE COMPRA", "1:N", "Cada pedido de compra é emitido para um único fornecedor."),
     ("USUÁRIO", "emite", "PEDIDO DE COMPRA", "1:N", "Cada pedido de compra é emitido por um usuário."),
     ("PRODUTO", "movimenta", "MOVIMENTAÇÃO", "1:N", "Cada movimentação de estoque refere-se a um único produto."),
     ("USUÁRIO", "executa", "MOVIMENTAÇÃO", "1:N", "Toda movimentação é executada por um usuário."),
-    ("VENDA", "gera", "MOVIMENTAÇÃO", "1:N", "Uma venda gera movimentações de saída (opcional para ajustes/perdas)."),
+    ("VENDA", "gera", "MOVIMENTAÇÃO", "1:N", "Uma venda gera movimentações de saída (opcional para ajustes e perdas)."),
     ("PEDIDO DE COMPRA", "origina", "MOVIMENTAÇÃO", "1:N", "O recebimento de um pedido gera movimentações de entrada."),
 ]
 
+DD_ORDER = ["usuarios", "clientes", "categorias", "produtos", "estoque", "fornecedores", "fornecedores_produtos",
+            "promocoes", "promocoes_produtos", "vendas", "itens_venda", "pedidos_compra", "itens_pedido_compra",
+            "movimentacoes_estoque", "auditoria", "versao_sistema", "versao_sistema_historico"]
 
-def entity_list():
+DD_TITULO = {
+    "usuarios": "usuários do sistema", "clientes": "clientes", "categorias": "categorias de produtos",
+    "produtos": "catálogo de produtos", "estoque": "saldo de estoque", "fornecedores": "fornecedores",
+    "fornecedores_produtos": "associativa fornecedor e produto", "promocoes": "promoções",
+    "promocoes_produtos": "associativa promoção e produto", "vendas": "vendas",
+    "itens_venda": "associativa venda e produto", "pedidos_compra": "pedidos de compra",
+    "itens_pedido_compra": "associativa pedido e produto", "movimentacoes_estoque": "movimentações de estoque",
+    "auditoria": "auditoria de operações", "versao_sistema": "versão atual do banco",
+    "versao_sistema_historico": "histórico de versões aplicadas",
+}
+
+SIGLAS = [
+    ("ABNT", "Associação Brasileira de Normas Técnicas"), ("CNPJ", "Cadastro Nacional da Pessoa Jurídica"),
+    ("CPF", "Cadastro de Pessoas Físicas"), ("CRUD", "Create, Read, Update, Delete"),
+    ("DAO", "Data Access Object (objeto de acesso a dados)"), ("DER", "Diagrama Entidade-Relacionamento"),
+    ("EAN", "European Article Number (código de barras)"), ("FK", "Foreign Key (chave estrangeira)"),
+    ("FN", "Forma Normal"), ("MER", "Modelo Entidade-Relacionamento"), ("NN", "Not Null (preenchimento obrigatório)"),
+    ("PK", "Primary Key (chave primária)"), ("SGBD", "Sistema Gerenciador de Banco de Dados"),
+    ("SHA", "Secure Hash Algorithm"), ("SQL", "Structured Query Language"), ("UF", "Unidade Federativa"),
+    ("UQ", "Unique (valor único)"),
+]
+
+
+class Doc:
+    """Monta o documento registrando títulos, figuras e quadros para o sumário e as listas."""
+
+    def __init__(self, paginas=None):
+        self.paginas = paginas or {}
+        self.sumario, self.figuras, self.quadros = [], [], []
+        self.n = 0
+
+    def _id(self):
+        self.n += 1
+        return f"h{self.n}"
+
+    def pg(self, hid):
+        return str(self.paginas.get(hid, "00"))
+
+    def secao(self, nivel, numero, titulo):
+        hid = self._id()
+        rot = f"{numero} {titulo}" if numero else titulo
+        self.sumario.append((nivel, rot, hid))
+        return f'<h{nivel} id="{hid}">{E(rot)}</h{nivel}>'
+
+    def titulo_pre(self, titulo):
+        return f'<h1 id="{self._id()}">{E(titulo)}</h1>'
+
+    def legenda(self, tipo, titulo):
+        hid = self._id()
+        lista = self.figuras if tipo == "Figura" else self.quadros
+        lista.append((f"{tipo} {len(lista) + 1} – {titulo}", hid))
+        return f'<h6 class="cap" id="{hid}">{tipo} {len(lista)} – {E(titulo)}</h6>'
+
+    def item(self, rot, hid, cls=""):
+        return (f'<div class="item {cls}"><span class="rot">{E(rot)}</span><span class="pontos"></span>'
+                f'<span>{self.pg(hid)}</span></div>')
+
+
+FONTE = '<p class="fonte">Fonte: elaborado pelo autor (2026).</p>'
+
+
+def quadro(doc, titulo, cabecalho, linhas, larguras=None, nota=""):
+    ths = "".join(f'<th{f" style=width:{larguras[i]}" if larguras else ""}>{h}</th>' for i, h in enumerate(cabecalho))
+    trs = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in l) + "</tr>" for l in linhas)
+    return (f'<div class="quadro">{doc.legenda("Quadro", titulo)}<table class="q"><thead><tr>{ths}</tr></thead>'
+            f'<tbody>{trs}</tbody></table>{FONTE}' + (f'<p class="nota">{nota}</p>' if nota else "") + "</div>")
+
+
+def entity_rows():
     out = []
     for label, t in ENTITY_ATTRS:
         parts = []
@@ -467,25 +619,13 @@ def entity_list():
                 continue  # no modelo conceitual, FKs são representadas pelos relacionamentos
             n = E(c["name"])
             parts.append(f'<span class="pk">{n}</span>' if c["name"] in pks[t] else n)
-        out.append(f"<p><b>{E(label)}</b> ({', '.join(parts)})</p>")
-    return "\n".join(out)
+        out.append([f"<b>{E(label)}</b>", ", ".join(parts)])
+    return out
 
 
-def card_table():
-    r = ['<table class="dd"><tr><th>Entidade</th><th>Relacionamento</th><th>Entidade</th>'
-         '<th>Card.</th><th>Regra de negócio</th></tr>']
-    for a, rel, b, card, txt in CARD_ROWS:
-        r.append(f"<tr><td>{E(a)}</td><td><i>{E(rel)}</i></td><td>{E(b)}</td><td><b>{card}</b></td><td>{txt}</td></tr>")
-    r.append("</table>")
-    return "\n".join(r)
-
-
-def data_dictionary():
+def dd_quadros(doc):
     out = []
-    order = ["usuarios", "clientes", "categorias", "produtos", "estoque", "fornecedores", "fornecedores_produtos",
-             "promocoes", "promocoes_produtos", "vendas", "itens_venda", "pedidos_compra", "itens_pedido_compra",
-             "movimentacoes_estoque", "auditoria"]
-    for n, t in enumerate(order, 1):
+    for t in DD_ORDER:
         rows = []
         for c in tables[t]:
             key = []
@@ -502,192 +642,427 @@ def data_dictionary():
                 dflt = "AUTO_INCREMENT"
             if "on update" in c["extra"].lower():
                 dflt += " (ON UPDATE)"
-            typ = c["type"].upper().replace(" UNSIGNED", " UNSIGNED")
-            rows.append(f"<tr><td class='mono'>{E(c['name'])}</td><td class='mono'>{E(typ)}</td>"
-                        f"<td>{'' if c['null'] else 'NN'}</td><td>{' '.join(key)}</td>"
-                        f"<td class='mono'>{E(dflt)}</td><td>{E(col_desc(t, c))}</td></tr>")
+            rows.append([f"<span class='mono'>{E(c['name'])}</span>", f"<span class='mono'>{E(c['type'].upper())}</span>",
+                         "" if c["null"] else "NN", " ".join(key), f"<span class='mono'>{E(dflt)}</span>",
+                         E(col_desc(t, c))])
         extras = []
         for tt, cn, cols_ in uniques:
             if tt == t:
-                extras.append(f"<code>{E(cn)}</code> UNIQUE ({E(cols_)})")
+                extras.append(f"{E(cn)}: UNIQUE ({E(cols_)})")
         for tt, cn, clause in checks:
             if tt == t:
-                extras.append(f"<code>{E(cn)}</code> CHECK {E(clause.replace('`', ''))}")
+                extras.append(f"{E(cn)}: CHECK {E(clause.replace('`', '').replace(chr(92), '').replace('_utf8mb4', ''))}")
         for (ft, fc), (rt, rc, cn) in fk_map.items():
             if ft == t:
                 up, de = rules.get(cn, ("", ""))
-                extras.append(f"<code>{E(cn)}</code> {E(fc)} → {E(rt)}({E(rc)}) ON UPDATE {up} ON DELETE {de}")
-        out.append(
-            f"<div class='tbloc'><h3>4.{n} {E(t)}</h3><p class='desc'>{E(TABLE_DESC[t])}</p>"
-            "<table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th>"
-            "<th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th>"
-            "<th>Descrição</th></tr>" + "".join(rows) + "</table></div>"
-            + ("<p class='legenda'>" + "<br>".join(extras) + "</p>" if extras else "")
-        )
+                extras.append(f"{E(cn)}: {E(fc)} → {E(rt)}({E(rc)}), ON UPDATE {up}, ON DELETE {de}")
+        nota = ("Restrições: " + "; ".join(extras) + ".") if extras else ""
+        out.append(f'<p class="desc-tabela">{E(TABLE_DESC[t])}</p>')
+        out.append(quadro(doc, f"Tabela {t}: {DD_TITULO[t]}",
+                          ["Coluna", "Tipo", "Nulo", "Chave", "Padrão", "Descrição"], rows,
+                          ["18%", "19%", "7%", "8%", "17%", "31%"], nota))
     return "\n".join(out)
 
 
-def build():
+def corpo(doc):
     ntab = len(tables)
+    s = []
+    a = s.append
+    a('<div class="txt">')
+    # 1 ---------------------------------------------------------------------
+    a(doc.secao(1, "1", "INTRODUÇÃO"))
+    a(f"""<p>Este documento apresenta a modelagem do banco de dados do Sistema Gerenciador de Papelaria, aplicação desktop
+desenvolvida em C# Windows Forms com banco de dados MySQL como atividade final da disciplina de {DISCIPLINA}. A papelaria
+comercializa materiais escolares e de escritório, itens de informática, livros, cadernos, canetas, impressoras e cartuchos,
+e o sistema controla clientes, fornecedores, produtos, estoque, compras, vendas, promoções e usuários.</p>
+<p>São apresentados o modelo conceitual, por meio do Modelo Entidade-Relacionamento (MER) na notação de Chen (CHEN, 1976),
+e o modelo físico implementado no MySQL 8.4, com o diagrama de tabelas, o dicionário de dados, as chaves, as restrições e
+as decisões de modelagem adotadas (ELMASRI; NAVATHE, 2018; HEUSER, 2009). O dicionário de dados foi gerado a partir do
+próprio banco criado pelo script <code>banco/papelaria.sql</code>, o que garante que o documento corresponda exatamente
+ao que está implementado.</p>
+<p>O banco possui {ntab} tabelas físicas, acima do mínimo de 10 exigido, todas com chave primária e integridade
+referencial por chaves estrangeiras. São quatro relacionamentos muitos-para-muitos (N:N), acima do mínimo de três:
+Venda e Produto, Fornecedor e Produto, Promoção e Produto, e Pedido de Compra e Produto. O banco conta ainda com
+restrições de domínio (<code>CHECK</code>, <code>UNIQUE</code>, <code>NOT NULL</code> e <code>ENUM</code>), três
+<i>views</i> de apoio às consultas e massa de dados para demonstração. O Quadro 1 relaciona as entidades mínimas
+exigidas no enunciado às tabelas criadas.</p>""")
+    exig = [("Usuários", "usuarios"), ("Clientes", "clientes"), ("Produtos", "produtos"), ("Categorias", "categorias"),
+            ("Fornecedores", "fornecedores"), ("Vendas", "vendas"), ("ItensVenda", "itens_venda"),
+            ("PedidosCompra", "pedidos_compra"), ("ItensPedidoCompra", "itens_pedido_compra"), ("Estoque", "estoque"),
+            ("Promoções", "promocoes")]
+    linhas = [[e, f"<span class='mono'>{t}</span>"] for e, t in exig]
+    linhas.append(["<i>Tabelas adicionais</i>", "<span class='mono'>fornecedores_produtos, promocoes_produtos, "
+                   "movimentacoes_estoque, auditoria, versao_sistema, versao_sistema_historico</span>"])
+    a(quadro(doc, "Entidades mínimas exigidas e tabelas criadas", ["Entidade exigida", "Tabela no banco"], linhas,
+             ["35%", "65%"]))
+
+    # 2 ---------------------------------------------------------------------
+    a(doc.secao(1, "2", "MODELO CONCEITUAL"))
+    a("""<p>O modelo conceitual descreve os dados do negócio sem depender do SGBD. Foram identificadas onze entidades e
+quinze relacionamentos, representados no Diagrama Entidade-Relacionamento (DER) da Figura 1, na notação de Peter Chen:
+retângulos para entidades, losangos para relacionamentos e elipses para atributos de relacionamento. As cardinalidades
+estão no formato (mínimo, máximo) e são lidas a partir da entidade oposta.</p>""")
+    a(doc.secao(2, "2.1", "Diagrama entidade-relacionamento"))
+    a("""<p>A Figura 1, apresentada na página seguinte em orientação paisagem para melhor leitura, mostra o modelo completo.
+Os relacionamentos <i>contém</i>, <i>fornece</i>, <i>aplica-se</i> e <i>inclui</i> são do tipo N:N e possuem atributos
+próprios, como quantidade e preço, que no modelo físico passam a ser colunas das tabelas associativas.</p>""")
+    a('</div><div class="paisagem">')
+    a(doc.legenda("Figura", "Diagrama entidade-relacionamento (notação de Chen)"))
+    a(chen_svg())
+    a(FONTE)
+    a('</div><div class="txt">')
+    a(doc.secao(2, "2.2", "Entidades e atributos"))
+    a("""<p>O Quadro 2 lista as entidades e seus atributos. O atributo identificador aparece sublinhado. As chaves
+estrangeiras não aparecem no modelo conceitual, pois são representadas pelos relacionamentos.</p>""")
+    a(quadro(doc, "Entidades e atributos do modelo conceitual", ["Entidade", "Atributos"], entity_rows(), ["26%", "74%"]))
+    a(doc.secao(2, "2.3", "Relacionamentos e cardinalidades"))
+    a("""<p>O Quadro 3 descreve cada relacionamento, sua cardinalidade máxima e a regra de negócio que a justifica.</p>""")
+    a(quadro(doc, "Relacionamentos e cardinalidades",
+             ["Entidade", "Relação", "Entidade", "Card.", "Regra de negócio"],
+             [[E(x), f"<i>{E(r)}</i>", E(y), f"<b>{c}</b>", E(t)] for x, r, y, c, t in CARD_ROWS],
+             ["21%", "13%", "21%", "8%", "37%"]))
+
+    # 3 ---------------------------------------------------------------------
+    a(doc.secao(1, "3", "MODELO FÍSICO"))
+    a(f"""<p>O modelo físico foi implementado no MySQL 8.4 com o motor de armazenamento InnoDB, que oferece transações e
+chaves estrangeiras, e com o conjunto de caracteres utf8mb4 (ORACLE, 2026). Cada entidade do modelo conceitual tornou-se
+uma tabela; cada relacionamento N:N tornou-se uma tabela associativa; e os relacionamentos 1:N e 1:1 foram
+implementados por chaves estrangeiras no lado "muitos" ou no lado dependente. No total são {ntab} tabelas.</p>""")
+    a(doc.secao(2, "3.1", "Diagrama de tabelas"))
+    a("""<p>A Figura 2 apresenta as tabelas, suas colunas e as ligações entre chaves estrangeiras e primárias, na notação
+pé-de-galinha. As tabelas <code>versao_sistema</code> e <code>versao_sistema_historico</code> são de controle técnico,
+não se relacionam com as demais e por isso não aparecem no diagrama; elas estão descritas na seção 3.5.</p>""")
+    a('</div><div class="paisagem">')
+    a(doc.legenda("Figura", "Diagrama do modelo físico (notação pé-de-galinha)"))
+    a(physical_svg())
+    a(FONTE)
+    a("""<p class="nota">Nota: PK = chave primária; FK = chave estrangeira; NN = NOT NULL; linha tracejada = chave
+estrangeira opcional (aceita nulo); traço = um; pé-de-galinha = muitos; círculo = opcional. Os identificadores do tipo
+INT são UNSIGNED.</p>""")
+    a('</div><div class="txt">')
+    a(doc.secao(2, "3.2", "Dicionário de dados"))
+    a("""<p>Os quadros a seguir descrevem cada tabela: nome e tipo das colunas, obrigatoriedade (NN), chaves (PK, FK e UQ),
+valor padrão e descrição. Abaixo de cada quadro estão as restrições declaradas na tabela, com as ações de atualização e
+exclusão das chaves estrangeiras. Os dados foram extraídos do <code>information_schema</code> do banco criado pelo
+script.</p>""")
+    a(dd_quadros(doc))
+    a(doc.secao(2, "3.3", "Relacionamentos muitos-para-muitos"))
+    a("""<p>Cada relacionamento N:N foi implementado com uma tabela associativa que recebe as chaves das duas entidades e
+guarda os atributos do próprio relacionamento, conforme o Quadro 21. Nas tabelas de itens foi usada uma chave primária
+substituta para simplificar o mapeamento das classes Model e DAO em C#; a restrição <code>UNIQUE</code> sobre o par de
+chaves estrangeiras impede que o mesmo produto apareça duas vezes na mesma venda ou no mesmo pedido.</p>""")
+    a(quadro(doc, "Relacionamentos N:N e tabelas associativas",
+             ["Relacionamento", "Tabela associativa", "Chave", "Atributos do relacionamento"],
+             [["Venda e Produto", "<span class='mono'>itens_venda</span>", "PK própria + UNIQUE (id_venda, id_produto)",
+               "quantidade, preco_unitario, desconto, subtotal (calculado)"],
+              ["Pedido de Compra e Produto", "<span class='mono'>itens_pedido_compra</span>",
+               "PK própria + UNIQUE (id_pedido_compra, id_produto)", "quantidade, custo_unitario, subtotal (calculado)"],
+              ["Fornecedor e Produto", "<span class='mono'>fornecedores_produtos</span>",
+               "PK composta (id_fornecedor, id_produto)", "preco_compra, prazo_entrega_dias"],
+              ["Promoção e Produto", "<span class='mono'>promocoes_produtos</span>",
+               "PK composta (id_promocao, id_produto)", "—"]],
+             ["22%", "24%", "27%", "27%"]))
+    a(doc.secao(2, "3.4", "Views de consulta"))
+    a("""<p>Três <i>views</i> simplificam as consultas mais usadas pelo sistema, conforme o Quadro 22.</p>""")
+    a(quadro(doc, "Views do banco de dados", ["View", "Finalidade"],
+             [["<span class='mono'>vw_estoque_baixo</span>",
+               "Produtos ativos cuja quantidade em estoque está igual ou abaixo do estoque mínimo, com categoria e localização."],
+              ["<span class='mono'>vw_historico_vendas</span>",
+               "Vendas com cliente (ou “Consumidor”), vendedor, forma de pagamento, valores, situação e quantidade de itens."],
+              ["<span class='mono'>vw_vendas_por_produto</span>",
+               "Quantidade vendida e faturamento de cada produto, considerando apenas vendas concluídas."]],
+             ["32%", "68%"]))
+    a(doc.secao(2, "3.5", "Controle de versão do banco"))
+    a("""<p>A tabela <code>versao_sistema</code> guarda, em uma única linha, a versão atual do banco no formato
+MAIOR.MENOR.CORREÇÃO. Ao ser aberto, o sistema compara essa versão com a versão definida no código e executa, em ordem e
+dentro de uma transação, as atualizações que faltam; cada execução é registrada em
+<code>versao_sistema_historico</code>, com o resultado e a duração. Assim, o banco pode ser criado do zero pelo próprio
+sistema e evoluir sem perda de dados. O script <code>banco/papelaria.sql</code> já entrega o banco na versão 1.0.2.</p>""")
+
+    # 4 ---------------------------------------------------------------------
+    a(doc.secao(1, "4", "DECISÕES DE MODELAGEM"))
+    a("""<p>Esta seção registra as principais decisões tomadas durante a modelagem e suas justificativas.</p>""")
+    a(doc.secao(2, "4.1", "Normalização"))
+    a("""<p>O modelo foi normalizado até a terceira forma normal (ELMASRI; NAVATHE, 2018):</p>
+<ul>
+  <li><b>1FN:</b> todos os atributos são atômicos; não há listas nem grupos repetidos, e os itens de venda e de pedido
+      ficam em tabelas próprias;</li>
+  <li><b>2FN:</b> nas tabelas com chave composta (<code>fornecedores_produtos</code> e <code>promocoes_produtos</code>),
+      os atributos não chave dependem da chave inteira; por exemplo, o preço de compra depende do par fornecedor e
+      produto;</li>
+  <li><b>3FN:</b> não há dependências transitivas; a categoria é uma entidade separada referenciada por chave
+      estrangeira, e os dados do cliente e do vendedor não são repetidos na venda.</li>
+</ul>
+<p>Algumas redundâncias foram mantidas de forma consciente. O campo <code>itens_venda.preco_unitario</code> guarda o
+preço praticado no momento da venda, dado histórico que não deve mudar quando o preço do produto mudar. Os campos
+<code>vendas.valor_total</code> e <code>estoque.quantidade</code> são mantidos por desempenho nas consultas e nos
+relatórios, e o histórico completo fica em <code>movimentacoes_estoque</code>.</p>""")
+    a(doc.secao(2, "4.2", "Estoque"))
+    a("""<p>O saldo atual fica na tabela <code>estoque</code>, em relacionamento 1:1 com <code>produtos</code>, separado do
+cadastro, com o campo <code>estoque_minimo</code> para o alerta de estoque baixo. Toda alteração de saldo gera um
+registro em <code>movimentacoes_estoque</code>, com tipo (entrada ou saída), motivo, usuário e a venda ou o pedido de
+origem, o que permite rastrear e auditar o estoque. A restrição <code>CHECK (quantidade &gt;= 0)</code> impede saldo
+negativo.</p>""")
+    a(doc.secao(2, "4.3", "Transações"))
+    a("""<p>O registro de uma venda é executado em uma única transação, confirmada com <code>COMMIT</code> ou desfeita com
+<code>ROLLBACK</code> em caso de erro. Dentro dela o sistema insere a venda, insere os itens, dá baixa no estoque e
+registra as movimentações. Se o estoque for insuficiente, a restrição <code>CHECK</code> faz a operação falhar e nada é
+gravado. O cancelamento de venda e as movimentações manuais de estoque seguem o mesmo princípio.</p>""")
+    a(doc.secao(2, "4.4", "Integridade referencial"))
+    a("""<p>As ações das chaves estrangeiras foram escolhidas conforme o significado de cada vínculo:</p>
+<ul>
+  <li><code>ON DELETE RESTRICT</code> para entidades com histórico, como produto vendido, usuário com vendas e
+      fornecedor com pedidos; esses registros são inativados pelo campo <code>ativo</code> (exclusão lógica);</li>
+  <li><code>ON DELETE CASCADE</code> para dependentes sem sentido isolado: os itens de uma venda ou pedido, o estoque do
+      produto e as associações N:N;</li>
+  <li><code>ON DELETE SET NULL</code> para referências opcionais: cliente da venda, origem da movimentação e usuário da
+      auditoria.</li>
+</ul>""")
+    a(doc.secao(2, "4.5", "Segurança e padronização"))
+    a("""<ul>
+  <li>Senhas armazenadas como <i>hash</i> SHA-256 (<code>CHAR(64)</code>), nunca em texto puro; o acesso às telas é
+      controlado pelo perfil do usuário (ADMIN, GERENTE, VENDEDOR ou ESTOQUISTA);</li>
+  <li>valores monetários em <code>DECIMAL</code>, nunca em <code>FLOAT</code>, para evitar erros de arredondamento;</li>
+  <li>CPF e CNPJ guardados apenas com dígitos e validados por <code>CHECK</code> com expressão regular;</li>
+  <li>subtotais dos itens calculados pelo próprio banco, com colunas geradas (<code>GENERATED ... STORED</code>);</li>
+  <li>índices nas colunas de pesquisa frequente, como nome de clientes e produtos e datas de vendas e movimentações;</li>
+  <li>nomes padronizados: tabelas no plural em <i>snake_case</i>, chave primária <code>id_&lt;entidade&gt;</code> e
+      restrições com os prefixos <code>pk_</code>, <code>fk_</code>, <code>uq_</code>, <code>ck_</code> e
+      <code>ix_</code>.</li>
+</ul>""")
+
+    # 5 ---------------------------------------------------------------------
+    a(doc.secao(1, "5", "CRIAÇÃO DO BANCO"))
+    a("""<p>O banco pode ser criado de duas formas. Na primeira, executa-se o script completo, que recria o banco
+<code>papelaria</code> do zero com tabelas, restrições, índices, <i>views</i> e massa de dados para demonstração:</p>
+<p><code>mysql -u root -p &lt; banco/papelaria.sql</code></p>
+<p>Na segunda, basta abrir o sistema com um banco vazio: o controle de versão descrito na seção 3.5 cria o banco, as
+tabelas, as <i>views</i> e o usuário administrador automaticamente. Os usuários de demonstração do script são
+<code>admin</code>, <code>maria</code>, <code>joao</code> e <code>carla</code>, cujas senhas estão no cabeçalho da seção
+de dados do script.</p>""")
+
+    # 6 ---------------------------------------------------------------------
+    a(doc.secao(1, "6", "CONSIDERAÇÕES FINAIS"))
+    a(f"""<p>A modelagem apresentada atende aos requisitos da atividade: {ntab} tabelas, quatro relacionamentos N:N,
+chaves primárias e estrangeiras em todas as tabelas, restrições de domínio e massa de dados para demonstração. As
+decisões de normalização, de integridade referencial e de uso de transações garantem que o banco permaneça coerente
+mesmo diante de falhas, e o histórico de movimentações e a auditoria permitem rastrear todas as operações
+relevantes.</p>
+<p>A separação entre o saldo de estoque e o histórico de movimentações, o versionamento automático do banco e a
+padronização de nomes facilitam a manutenção e a evolução do sistema, permitindo acrescentar novas funcionalidades sem
+reestruturar o modelo existente.</p>""")
+
+    # Referências ------------------------------------------------------------
+    a(doc.secao(1, "", "REFERÊNCIAS"))
+    a("""<div class="referencias">
+<p>ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. <b>NBR 14724</b>: informação e documentação: trabalhos acadêmicos:
+apresentação. Rio de Janeiro: ABNT, 2011.</p>
+<p>ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. <b>NBR 6023</b>: informação e documentação: referências: elaboração. Rio de
+Janeiro: ABNT, 2018.</p>
+<p>CHEN, Peter Pin-Shan. The entity-relationship model: toward a unified view of data. <b>ACM Transactions on Database
+Systems</b>, New York, v. 1, n. 1, p. 9-36, 1976.</p>
+<p>ELMASRI, Ramez; NAVATHE, Shamkant B. <b>Sistemas de banco de dados</b>. 7. ed. São Paulo: Pearson, 2018.</p>
+<p>HEUSER, Carlos Alberto. <b>Projeto de banco de dados</b>. 6. ed. Porto Alegre: Bookman, 2009.</p>
+<p>MICROSOFT. <b>Documentação do Windows Forms para .NET</b>. Disponível em:
+https://learn.microsoft.com/pt-br/dotnet/desktop/winforms/. Acesso em: 2 dez. 2026.</p>
+<p>ORACLE. <b>MySQL 8.4 Reference Manual</b>. 2026. Disponível em: https://dev.mysql.com/doc/refman/8.4/en/. Acesso em:
+2 dez. 2026.</p>
+</div>""")
+    a("</div>")
+    return "\n".join(s)
+
+
+def pretextuais(doc):
+    prof = PROFESSOR or "[nome do professor]"
+    autor = f"{AUTOR} – RA: {RA}"
+    repo = f"<p>Repositório: {E(REPOSITORIO)}</p>" if REPOSITORIO else ""
+    s = [f"""
+<div class="folha capa">
+  <div class="bloco" style="top:0">
+    <img class="logo" src="{LOGO}" alt="UNINOVE">
+    <p class="caps">Universidade Nove de Julho - UNINOVE</p>
+    <p class="caps">Diretoria de Informática</p>
+  </div>
+  <div class="bloco" style="top:100mm">
+    <p class="caps">{E(DISCIPLINA)} – Ciência da Computação</p>
+    <p class="caps negrito espaco-antes">{E(TITULO)}</p>
+    <p class="caps negrito espaco-antes">{E(SUBTITULO)}</p>
+  </div>
+  <div class="bloco" style="top:214mm">
+    <p class="caps">São Paulo</p>
+    <p>2026</p>
+  </div>
+</div>
+
+<div class="folha rosto">
+  <div class="bloco" style="top:4mm">
+    <p class="caps negrito">{E(TITULO)}</p>
+    <p class="caps negrito espaco-antes">{E(SUBTITULO)}</p>
+  </div>
+  <div class="bloco nomes" style="top:30mm">
+    <p><span>{E(AUTOR)}</span><span>RA: {E(RA)}</span></p>
+  </div>
+  <div class="bloco" style="top:85mm">
+    <div class="natureza">
+      <p>Atividade final apresentada ao curso de {E(CURSO)} da Universidade Nove de Julho, como requisito parcial de
+      avaliação da disciplina {E(DISCIPLINA)}.</p>
+      <p class="espaco-antes">Professor: {E(prof)}</p>
+      <p>Unidade: {E(UNIDADE)}</p>
+      <p>Curso: {E(CURSO)}</p>
+      <p>Período: {E(PERIODO)}</p>
+      {repo}
+    </div>
+  </div>
+  <div class="bloco" style="top:172mm">
+    <p class="caps">São Paulo</p>
+    <p>2026</p>
+  </div>
+</div>
+
+<div class="folha aprovacao">
+  <div class="bloco" style="top:4mm">
+    <p class="caps negrito">Folha de aprovação</p>
+  </div>
+  <div class="bloco nomes" style="top:16mm">
+    <p><span>{E(AUTOR)}</span><span>RA: {E(RA)}</span></p>
+  </div>
+  <div class="bloco" style="top:62mm">
+    <p class="caps negrito">{E(TITULO)}: {E(SUBTITULO)}</p>
+    <p class="paragrafo espaco-antes">Atividade final avaliada como requisito parcial da disciplina {E(DISCIPLINA)}, do curso
+    de {E(CURSO)} da Universidade Nove de Julho, pelo professor abaixo mencionado.</p>
+    <p class="direita" style="margin-top:12mm">São Paulo, ____ de ______________ de 2026.</p>
+    <div class="assinatura">Prof. {E(prof)}</div>
+  </div>
+</div>
+
+<div class="pre resumo">
+{doc.titulo_pre("RESUMO")}
+<p>Este documento apresenta a modelagem do banco de dados do Sistema Gerenciador de Papelaria, aplicação desktop
+desenvolvida em C# Windows Forms com banco de dados MySQL como atividade final da disciplina de {E(DISCIPLINA)} da
+Universidade Nove de Julho. O sistema atende uma papelaria que comercializa materiais escolares e de escritório, itens de
+informática, livros, impressoras e cartuchos, e controla clientes, fornecedores, produtos, estoque, compras, vendas,
+promoções e usuários. São descritos o modelo conceitual, por meio do Modelo Entidade-Relacionamento na notação de Chen,
+com onze entidades e seus relacionamentos e cardinalidades, e o modelo físico implementado no MySQL 8.4, com
+{len(tables)} tabelas, quatro relacionamentos muitos-para-muitos resolvidos por tabelas associativas, chaves primárias e
+estrangeiras, restrições de domínio, índices e <i>views</i> de consulta. Por fim, são registradas as decisões de
+modelagem relativas à normalização, ao controle de estoque, ao uso de transações, à integridade referencial, à segurança
+e ao versionamento automático do banco.</p>
+<p class="palavras"><b>Palavras-chave:</b> Modelagem de dados. Banco de dados relacional. MySQL. Modelo
+entidade-relacionamento. Windows Forms.</p>
+</div>
+
+<div class="pre resumo">
+{doc.titulo_pre("ABSTRACT")}
+<p>This document presents the database modeling of the Stationery Store Management System, a desktop application
+developed in C# Windows Forms with a MySQL database as the final project of the Visual Programming course at Universidade
+Nove de Julho. The system serves a stationery store that sells school and office supplies, computer items, books,
+printers and cartridges, and manages customers, suppliers, products, inventory, purchases, sales, promotions and users.
+It describes the conceptual model, using Chen's Entity-Relationship notation, with eleven entities and their
+relationships and cardinalities, and the physical model implemented in MySQL 8.4, with {len(tables)} tables, four
+many-to-many relationships resolved by associative tables, primary and foreign keys, domain constraints, indexes and
+query views. Finally, it records the modeling decisions regarding normalization, inventory control, transactions,
+referential integrity, security and automatic database versioning.</p>
+<p class="palavras"><b>Keywords:</b> Data modeling. Relational database. MySQL. Entity-relationship model. Windows
+Forms.</p>
+</div>
+"""]
+    s.append(f'<div class="pre">{doc.titulo_pre("LISTA DE FIGURAS")}'
+             + "".join(doc.item(r, h) for r, h in doc.figuras) + "</div>")
+    s.append(f'<div class="pre">{doc.titulo_pre("LISTA DE QUADROS")}'
+             + "".join(doc.item(r, h) for r, h in doc.quadros) + "</div>")
+    s.append(f'<div class="pre">{doc.titulo_pre("LISTA DE ABREVIATURAS E SIGLAS")}<table class="siglas">'
+             + "".join(f"<tr><td>{a}</td><td>{E(b)}</td></tr>" for a, b in SIGLAS) + "</table></div>")
+    s.append(f'<div class="pre">{doc.titulo_pre("SUMÁRIO")}'
+             + "".join(doc.item(r, h, f"n{n}") for n, r, h in doc.sumario) + "</div>")
+    return "\n".join(s)
+
+
+def build(paginas=None):
+    doc = Doc(paginas)
+    # o corpo é montado primeiro para registrar títulos, figuras e quadros; os ids são renumerados na ordem final
+    pre_doc = Doc(paginas)
+    texto = corpo(doc)
+    pre_doc.sumario, pre_doc.figuras, pre_doc.quadros = doc.sumario, doc.figuras, doc.quadros
+    pre_doc.n = 10000  # ids dos títulos pré-textuais não colidem com os do corpo
+    pre = pretextuais(pre_doc)
     return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Modelagem do Banco de Dados – Sistema Gerenciador de Papelaria</title><style>{CSS}</style></head><body>
-
-<div class="capa">
-  <div class="topo">UNINOVE · PROGRAMAÇÃO VISUAL · ATIVIDADE FINAL</div>
-  <div>
-    <h1>Sistema Gerenciador<br>de Papelaria</h1>
-    <div class="sub">Documentação de Modelagem do Banco de Dados<br>MER (Modelo Conceitual) e Modelo Físico — MySQL 8.4</div>
-  </div>
-  <table>
-    <tr><td>Disciplina</td><td>Programação Visual</td></tr>
-    <tr><td>Tecnologias</td><td>C# Windows Forms · MySQL · GitHub</td></tr>
-    <tr><td>Integrantes</td><td>[Nome completo – RA]<br>[Nome completo – RA]<br>[Nome completo – RA]</td></tr>
-    <tr><td>Repositório</td><td>[https://github.com/usuario/papelaria]</td></tr>
-    <tr><td>Data de entrega</td><td>03/12/2026</td></tr>
-  </table>
-</div>
-
-<section>
-<h2>1. Visão geral</h2>
-<p>Este documento apresenta a modelagem do banco de dados do <b>Sistema Gerenciador de Papelaria</b>, aplicação desktop
-desenvolvida em C# Windows Forms com banco de dados MySQL. A papelaria comercializa materiais escolares, de escritório,
-itens de informática, livros, impressoras e cartuchos, e o sistema controla clientes, fornecedores, produtos, estoque,
-compras, vendas, promoções e usuários.</p>
-<h3>1.1 Escopo do banco</h3>
-<ul>
-  <li><b>{ntab} tabelas</b> físicas (mínimo exigido: 10), todas com chave primária e integridade referencial por chaves estrangeiras.</li>
-  <li><b>4 relacionamentos muitos-para-muitos (N:N)</b> (mínimo exigido: 3): Venda ↔ Produto, Fornecedor ↔ Produto,
-      Promoção ↔ Produto e Pedido de Compra ↔ Produto.</li>
-  <li>Restrições de domínio com <code>CHECK</code>, <code>UNIQUE</code>, <code>NOT NULL</code> e <code>ENUM</code>.</li>
-  <li>3 <i>views</i> de apoio: estoque baixo, histórico de vendas e vendas por produto.</li>
-  <li>Massa de dados de teste para demonstração.</li>
-</ul>
-<h3>1.2 Entidades mínimas exigidas × tabelas criadas</h3>
-<table class="dd">
-<tr><th>Exigido no enunciado</th><th>Tabela</th><th>Exigido no enunciado</th><th>Tabela</th></tr>
-<tr><td>Usuários</td><td class="mono">usuarios</td><td>ItensVenda</td><td class="mono">itens_venda</td></tr>
-<tr><td>Clientes</td><td class="mono">clientes</td><td>PedidosCompra</td><td class="mono">pedidos_compra</td></tr>
-<tr><td>Produtos</td><td class="mono">produtos</td><td>ItensPedidoCompra</td><td class="mono">itens_pedido_compra</td></tr>
-<tr><td>Categorias</td><td class="mono">categorias</td><td>Estoque</td><td class="mono">estoque</td></tr>
-<tr><td>Fornecedores</td><td class="mono">fornecedores</td><td>Promoções</td><td class="mono">promocoes</td></tr>
-<tr><td>Vendas</td><td class="mono">vendas</td><td colspan="2"><i>Adicionais:</i> <span class="mono">fornecedores_produtos,
-promocoes_produtos, movimentacoes_estoque, auditoria</span></td></tr>
-</table>
-</section>
-
-<div class="paisagem">
-<h2>2. Modelo Conceitual — Diagrama Entidade-Relacionamento (MER)</h2>
-{chen_svg()}
-<p class="legenda"><b>Notação de Peter Chen.</b> Retângulo = entidade · Losango = relacionamento · Elipse = atributo de
-relacionamento · Cardinalidades no formato (mínimo, máximo), lidas a partir da entidade oposta. Os relacionamentos
-<i>contém</i>, <i>fornece</i>, <i>aplica-se</i> e <i>inclui</i> são N:N.</p>
-</div>
-
-<section>
-<h2>2. Modelo Conceitual — Entidades, atributos e cardinalidades</h2>
-<h3>2.1 Entidades e atributos</h3>
-<p class="legenda">Atributo identificador sublinhado. As chaves estrangeiras não aparecem no modelo conceitual, pois são
-representadas pelos relacionamentos.</p>
-<div class="ent-list">{entity_list()}</div>
-<h3>2.2 Relacionamentos e cardinalidades</h3>
-{card_table()}
-</section>
-
-<div class="paisagem">
-<h2>3. Modelo Físico — Diagrama de tabelas (MySQL)</h2>
-{physical_svg()}
-<p class="legenda"><b>Notação pé-de-galinha.</b> PK = chave primária · FK = chave estrangeira · NN = NOT NULL ·
-Linha tracejada = FK opcional (aceita NULL) · ⟂ = um · ⋔ = muitos · ○ = opcional. Tipos <span class="mono">INT</span>
-de identificadores são <span class="mono">UNSIGNED</span>.</p>
-</div>
-
-<section>
-<h2>4. Modelo Físico — Dicionário de dados</h2>
-<p>Gerado a partir do <code>information_schema</code> do banco <code>papelaria</code> criado pelo script
-<code>papelaria.sql</code>. Todas as tabelas usam o motor <b>InnoDB</b> (transações e chaves estrangeiras) e o conjunto de
-caracteres <b>utf8mb4</b>.</p>
-{data_dictionary()}
-</section>
-
-<section>
-<h2>5. Relacionamentos N:N</h2>
-<p>O enunciado exige pelo menos três relacionamentos muitos-para-muitos. O modelo possui quatro. Cada um foi
-implementado com uma <b>tabela associativa</b> que recebe as chaves das duas entidades e guarda os atributos
-do próprio relacionamento.</p>
-<table class="dd">
-<tr><th>Relacionamento</th><th>Tabela associativa</th><th>Chave</th><th>Atributos do relacionamento</th></tr>
-<tr><td>Venda ↔ Produto</td><td class="mono">itens_venda</td><td>PK própria + UNIQUE(id_venda, id_produto)</td><td>quantidade, preco_unitario, desconto, subtotal (calculado)</td></tr>
-<tr><td>Pedido de Compra ↔ Produto</td><td class="mono">itens_pedido_compra</td><td>PK própria + UNIQUE(id_pedido_compra, id_produto)</td><td>quantidade, custo_unitario, subtotal (calculado)</td></tr>
-<tr><td>Fornecedor ↔ Produto</td><td class="mono">fornecedores_produtos</td><td>PK composta (id_fornecedor, id_produto)</td><td>preco_compra, prazo_entrega_dias</td></tr>
-<tr><td>Promoção ↔ Produto</td><td class="mono">promocoes_produtos</td><td>PK composta (id_promocao, id_produto)</td><td>—</td></tr>
-</table>
-<p>Nas tabelas de itens foi usada uma chave primária substituta (<i>surrogate</i>) para simplificar o mapeamento das
-classes Model/DAO em C#. A restrição <code>UNIQUE</code> sobre o par de chaves estrangeiras impede que o mesmo produto
-apareça duas vezes na mesma venda ou no mesmo pedido.</p>
-
-<h2 style="margin-top:22px">6. Decisões de modelagem</h2>
-<h3>6.1 Normalização</h3>
-<ul>
-  <li><b>1FN:</b> todos os atributos são atômicos. Não há listas nem grupos repetidos: os itens de venda e de pedido
-      ficam em tabelas próprias.</li>
-  <li><b>2FN:</b> nas tabelas com chave composta (<code>fornecedores_produtos</code>, <code>promocoes_produtos</code>),
-      os atributos não-chave dependem da chave inteira. Por exemplo, o preço de compra depende do par fornecedor+produto.</li>
-  <li><b>3FN:</b> não há dependências transitivas. A categoria é uma entidade separada referenciada por FK, e os dados do
-      cliente e do vendedor não são repetidos na venda.</li>
-  <li><b>Desnormalizações conscientes:</b> <code>itens_venda.preco_unitario</code> guarda o preço praticado no momento da
-      venda (dado histórico, que não deve mudar se o preço do produto mudar). <code>vendas.valor_total</code> e
-      <code>estoque.quantidade</code> são mantidos por desempenho em consultas e relatórios, e o histórico completo fica em
-      <code>movimentacoes_estoque</code>.</li>
-</ul>
-<h3>6.2 Estoque</h3>
-<p>O saldo atual fica em <code>estoque</code> (1:1 com <code>produtos</code>), separado do cadastro, com
-<code>estoque_minimo</code> para o alerta de estoque baixo (<code>vw_estoque_baixo</code>). Toda alteração de saldo gera um
-registro em <code>movimentacoes_estoque</code> (ENTRADA/SAÍDA, motivo, usuário e a venda ou o pedido de origem), o que
-permite rastrear e auditar o estoque. O <code>CHECK (quantidade &gt;= 0)</code> impede saldo negativo.</p>
-<h3>6.3 Transações</h3>
-<p>O registro de venda é executado em uma única transação (<code>BEGIN … COMMIT</code>, com <code>ROLLBACK</code> em
-caso de erro), que faz quatro coisas:</p>
-<ol>
-  <li>insere a venda;</li>
-  <li>insere os itens;</li>
-  <li>dá baixa no estoque;</li>
-  <li>registra as movimentações.</li>
-</ol>
-<p>Se o estoque for insuficiente, a restrição <code>CHECK</code> faz a operação falhar e nada é gravado. O recebimento de
-pedidos de compra funciona da mesma forma.</p>
-<h3>6.4 Integridade referencial</h3>
-<ul>
-  <li><code>ON DELETE RESTRICT</code> para entidades com histórico (produto vendido, usuário com vendas, fornecedor com
-      pedidos). Esses registros são inativados pelo campo <code>ativo</code> (exclusão lógica).</li>
-  <li><code>ON DELETE CASCADE</code> para dependentes sem sentido isolado: os itens de uma venda ou pedido, o estoque do
-      produto e as associações N:N.</li>
-  <li><code>ON DELETE SET NULL</code> para referências opcionais (cliente da venda, origem da movimentação, usuário da
-      auditoria).</li>
-</ul>
-<h3>6.5 Segurança e outras decisões</h3>
-<ul>
-  <li>Senhas armazenadas como <i>hash</i> SHA-256 (<code>CHAR(64)</code>), nunca em texto puro. O acesso é controlado pelo
-      <code>perfil</code> (ADMIN, GERENTE, VENDEDOR, ESTOQUISTA).</li>
-  <li>Valores monetários em <code>DECIMAL</code>, nunca <code>FLOAT</code>, para evitar erros de arredondamento.</li>
-  <li>CPF e CNPJ guardados só com dígitos e validados por <code>CHECK</code> com expressão regular.</li>
-  <li>Os subtotais dos itens são colunas geradas (<code>GENERATED … STORED</code>), calculadas pelo próprio banco.</li>
-  <li>Índices em colunas de pesquisa frequente (<code>nome</code> de clientes e produtos, datas de vendas e movimentações).</li>
-  <li>Os nomes seguem um padrão: tabelas no plural em <i>snake_case</i>, PK <code>id_&lt;entidade&gt;</code> e restrições com
-      prefixos <code>pk_</code>, <code>fk_</code>, <code>uq_</code>, <code>ck_</code> e <code>ix_</code>.</li>
-</ul>
-
-<h2 style="margin-top:22px">7. Criação do banco</h2>
-<pre>mysql -u root -p &lt; banco/papelaria.sql</pre>
-<p>O script recria o banco <code>papelaria</code> do zero. Ele cria as tabelas, restrições, índices e <i>views</i> e insere a massa de
-teste. Usuários de demonstração: <code>admin</code>, <code>maria</code>, <code>joao</code> e <code>carla</code> (senhas no
-cabeçalho da seção de dados do script).</p>
-</section>
+{pre}
+{texto}
 </body></html>"""
 
 
+# ----------------------------------------------------------------------------
+# PDF: o Edge gera o PDF com marcadores (um por título); os marcadores dizem em que
+# página cada título caiu, e uma segunda passagem preenche o sumário e as listas.
+# ----------------------------------------------------------------------------
+def imprimir(html_path, pdf_path):
+    import tempfile
+    import time
+    pdf_path.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
+        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                        "--generate-pdf-document-outline", f"--user-data-dir={perfil}",
+                        f"--print-to-pdf={pdf_path}", html_path.as_uri()], check=True, capture_output=True)
+        # o Edge pode devolver o controle antes de terminar de gravar: espera o arquivo completo
+        for _ in range(240):
+            if pdf_path.exists() and pdf_path.read_bytes().rstrip().endswith(b"%%EOF"):
+                break
+            time.sleep(0.5)
+        else:
+            raise SystemExit("O Edge não gerou o PDF.")
+
+
+def paginas_dos_titulos(pdf_path):
+    import re
+    d = pdf_path.read_bytes()
+    objs = {int(m.group(1)): m.group(2) for m in re.finditer(rb"\n(\d+) 0 obj\n(.*?)\nendobj", d, re.S)}
+
+    def ref(o, chave):
+        m = re.search(rb"/" + chave + rb" (\d+) 0 R", objs[o])
+        return int(m.group(1)) if m else None
+
+    paginas = []
+
+    def folhas(o):
+        kids = re.search(rb"/Kids \[([^\]]*)\]", objs[o])
+        if b"/Type /Pages" in objs[o] and kids:
+            for k in re.findall(rb"(\d+) 0 R", kids.group(1)):
+                folhas(int(k))
+        else:
+            paginas.append(o)
+
+    raiz = next(k for k, v in objs.items() if b"/Type /Catalog" in v)
+    folhas(ref(raiz, b"Pages"))
+    num = {o: i + 1 for i, o in enumerate(paginas)}
+
+    ordem = []
+
+    def percorrer(o):
+        while o:
+            m = re.search(rb"/Dest \[(\d+) 0 R", objs[o])
+            ordem.append(num[int(m.group(1))] if m else None)
+            filho = ref(o, b"First")
+            if filho:
+                percorrer(filho)
+            o = ref(o, b"Next")
+
+    percorrer(ref(ref(raiz, b"Outlines"), b"First"))
+    return ordem
+
+
 if __name__ == "__main__":
-    HTML_OUT.write_text(build(), encoding="utf-8")
-    subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--print-to-pdf={PDF_OUT}", HTML_OUT.as_uri()], check=True, capture_output=True)
+    import re
+    html1 = build()
+    ids = re.findall(r'<h[1-6][^>]*\sid="([^"]+)"', html1)
+    HTML_OUT.write_text(html1, encoding="utf-8")
+    imprimir(HTML_OUT, PDF_OUT)
+    ordem = paginas_dos_titulos(PDF_OUT)
+    if len(ordem) != len(ids):
+        raise SystemExit(f"Marcadores ({len(ordem)}) e títulos ({len(ids)}) não batem.")
+    HTML_OUT.write_text(build(dict(zip(ids, ordem))), encoding="utf-8")
+    imprimir(HTML_OUT, PDF_OUT)
+    if paginas_dos_titulos(PDF_OUT) != ordem:
+        print("Aviso: a paginação mudou na segunda passagem; confira o sumário.")
     print("HTML:", HTML_OUT)
-    print("PDF :", PDF_OUT)
+    print("PDF :", PDF_OUT, f"({max(ordem)}+ páginas)")

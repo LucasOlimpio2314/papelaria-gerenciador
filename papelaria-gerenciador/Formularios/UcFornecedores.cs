@@ -17,7 +17,7 @@ namespace papelaria_gerenciador.Formularios
 
         private readonly TextBox txtRazao = new() { MaxLength = 150 };
         private readonly TextBox txtFantasia = new() { MaxLength = 120 };
-        private readonly MaskedTextBox mskCnpj = new() { Mask = "00.000.000/0000-00", TextMaskFormat = MaskFormat.ExcludePromptAndLiterals };
+        private readonly MaskedTextBox mskCnpj = new() { Mask = "00.000.000/0000-00", Culture = System.Globalization.CultureInfo.InvariantCulture, TextMaskFormat = MaskFormat.ExcludePromptAndLiterals };
         private readonly TextBox txtTelefone = new() { MaxLength = 20 };
         private readonly TextBox txtEmail = new() { MaxLength = 120 };
         private readonly TextBox txtCidade = new() { MaxLength = 80 };
@@ -62,6 +62,8 @@ namespace papelaria_gerenciador.Formularios
             Tema.AdicionarColuna(dgvProdutos, nameof(ProdutoFornecido.PrecoCompra), "Preço", 60, "C2", true);
             Tema.AdicionarColuna(dgvProdutos, nameof(ProdutoFornecido.PrazoEntregaDias), "Prazo (dias)", 55, alinharDireita: true);
             Tema.TextoVazio(dgvProdutos, "Nenhum produto vinculado ainda.");
+            // a grade seleciona a 1ª linha sozinha; só fica selecionado o que o usuário clicar
+            dgvProdutos.DataBindingComplete += (_, _) => dgvProdutos.ClearSelection();
             dgvProdutos.CellClick += (_, e) =>
             {
                 if (e.RowIndex >= 0 && dgvProdutos.Rows[e.RowIndex].DataBoundItem is ProdutoFornecido p)
@@ -183,6 +185,10 @@ namespace papelaria_gerenciador.Formularios
         private void AlterarSituacao()
         {
             if (Selecionado is not { } f) return;
+            if (f.Ativo && MessageBox.Show(this,
+                    $"Inativar o fornecedor \"{f.RazaoSocial}\"?\nO histórico de compras será mantido.",
+                    "Inativar fornecedor", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
             try
             {
                 _dao.AlterarSituacao(f.IdFornecedor, !f.Ativo, f.RazaoSocial);
@@ -216,7 +222,14 @@ namespace papelaria_gerenciador.Formularios
         private void RemoverProduto()
         {
             if (Selecionado == null) return;
-            if (dgvProdutos.CurrentRow?.DataBoundItem is not ProdutoFornecido p) { Erro("Clique no produto que deseja remover."); return; }
+            if (dgvProdutos.SelectedRows.Count == 0 || dgvProdutos.SelectedRows[0].DataBoundItem is not ProdutoFornecido p)
+            {
+                Erro("Clique no produto que deseja remover.");
+                return;
+            }
+            if (MessageBox.Show(this, $"Remover \"{p.Produto}\" dos produtos deste fornecedor?", "Remover produto",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
             try
             {
                 _dao.RemoverProduto(Selecionado.IdFornecedor, p.IdProduto);

@@ -72,6 +72,7 @@ namespace papelaria_gerenciador.Formularios
             segTipo.Alterado += (_, _) => { AtualizarMotivos(); MostrarSaldo(); };
             cboProduto.SelectedIndexChanged += (_, _) => MostrarSaldo();
             nudQtd.ValueChanged += (_, _) => MostrarSaldo();
+            nudQtd.TextChanged += (_, _) => MostrarSaldo();
             filtroPeriodo.Alterado += (_, _) => CarregarHistorico();
             cboFiltroTipo.SelectedIndexChanged += (_, _) => CarregarHistorico();
             dgv.CellFormatting += (_, e) =>
@@ -122,7 +123,7 @@ namespace papelaria_gerenciador.Formularios
                 lblSaldo.Text = "";
                 return;
             }
-            var qtd = (int)nudQtd.Value;
+            var qtd = int.TryParse(nudQtd.Text, out var digitada) ? digitada : (int)nudQtd.Value;
             var depois = Entrada ? p.Quantidade + qtd : p.Quantidade - qtd;
             lblSaldo.Text = $"Em estoque agora: {p.Quantidade} {p.Unidade}\nDepois de registrar: {depois} {p.Unidade}";
             lblSaldo.ForeColor = depois < 0 ? Tema.Vermelho : Entrada ? Tema.Verde : Tema.Texto;

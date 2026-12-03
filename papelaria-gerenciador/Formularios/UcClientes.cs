@@ -11,7 +11,7 @@ namespace papelaria_gerenciador.Formularios
 
         private readonly CheckBox chkInativos = Opcao("Mostrar inativos");
         private readonly TextBox txtNome = new() { MaxLength = 120 };
-        private readonly MaskedTextBox mskCpf = new() { Mask = "000.000.000-00", TextMaskFormat = MaskFormat.ExcludePromptAndLiterals };
+        private readonly MaskedTextBox mskCpf = new() { Mask = "000.000.000-00", Culture = System.Globalization.CultureInfo.InvariantCulture, TextMaskFormat = MaskFormat.ExcludePromptAndLiterals };
         private readonly TextBox txtTelefone = new() { MaxLength = 20, PlaceholderText = "(11) 99999-9999" };
         private readonly TextBox txtEmail = new() { MaxLength = 120 };
         private readonly TextBox txtEndereco = new() { MaxLength = 150 };

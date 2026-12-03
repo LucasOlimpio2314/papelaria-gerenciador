@@ -4,13 +4,34 @@ Sistema desktop para o dia a dia de uma papelaria: vendas no balcão, controle d
 Desenvolvido em **C# Windows Forms (.NET 8)** com banco **MySQL 8** como Atividade Final da disciplina
 **Programação Visual — UNINOVE**.
 
+## Objetivo
+
+Permitir que uma papelaria (materiais escolares e de escritório, informática, livros, impressoras e cartuchos)
+gerencie todas as operações do dia a dia em um único lugar:
+
+- controle de estoque;
+- vendas;
+- clientes;
+- fornecedores;
+- usuários.
+
+A interface foi pensada para que qualquer funcionário consiga usar sem treinamento.
+
+O projeto aplica os conteúdos da disciplina:
+
+- modelagem de banco (MER e modelo físico);
+- MySQL;
+- C# Windows Forms;
+- orientação a objetos e camada DAO;
+- CRUDs e relacionamentos N:N;
+- controle de estoque e vendas;
+- documentação técnica e GitHub.
+
 ## Integrantes
 
 | Nome | RA |
 |------|----|
-| _[Nome completo]_ | _[RA]_ |
-| _[Nome completo]_ | _[RA]_ |
-| _[Nome completo]_ | _[RA]_ |
+| Lucas Barreto Olimpio | 924100328 |
 
 ## Funcionalidades
 

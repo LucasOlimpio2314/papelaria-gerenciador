@@ -121,6 +121,10 @@ namespace papelaria_gerenciador.Formularios
         private void AlterarSituacao()
         {
             if (Selecionado is not { } u) return;
+            if (u.Ativo && MessageBox.Show(this,
+                    $"Inativar o usuário \"{u.Login}\"?\nEle não conseguirá mais entrar no sistema.",
+                    "Inativar usuário", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
             try
             {
                 _dao.AlterarSituacao(u.IdUsuario, !u.Ativo, u.Login);

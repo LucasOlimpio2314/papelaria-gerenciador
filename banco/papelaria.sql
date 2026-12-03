@@ -399,19 +399,19 @@ INSERT INTO estoque (id_produto, quantidade, estoque_minimo, localizacao) VALUES
 (17, 5, 6, 'F2'),  (18, 22, 8, 'G1'),  (19, 150, 40, 'G1'),(20, 45, 10, 'G2');
 
 INSERT INTO clientes (nome, cpf, email, telefone, endereco, cidade, uf) VALUES
-('Ana Paula Ferreira',  '12345678901', 'ana.ferreira@email.com', '(11) 98888-1001', 'Rua das Flores, 120',     'São Paulo', 'SP'),
-('Bruno Almeida',       '23456789012', 'bruno.almeida@email.com','(11) 98888-1002', 'Av. Paulista, 1500',      'São Paulo', 'SP'),
-('Camila Rodrigues',    '34567890123', 'camila.r@email.com',     '(11) 98888-1003', 'Rua Vergueiro, 300',      'São Paulo', 'SP'),
-('Diego Martins',       '45678901234', 'diego.m@email.com',      '(11) 98888-1004', 'Rua Augusta, 45',         'São Paulo', 'SP'),
-('Eduarda Lima',        '56789012345', 'eduarda.lima@email.com', '(11) 98888-1005', 'Rua Domingos de Morais, 9','São Paulo','SP'),
+('Ana Paula Ferreira',  '12345678909', 'ana.ferreira@email.com', '(11) 98888-1001', 'Rua das Flores, 120',     'São Paulo', 'SP'),
+('Bruno Almeida',       '23456789092', 'bruno.almeida@email.com','(11) 98888-1002', 'Av. Paulista, 1500',      'São Paulo', 'SP'),
+('Camila Rodrigues',    '34567890175', 'camila.r@email.com',     '(11) 98888-1003', 'Rua Vergueiro, 300',      'São Paulo', 'SP'),
+('Diego Martins',       '45678901249', 'diego.m@email.com',      '(11) 98888-1004', 'Rua Augusta, 45',         'São Paulo', 'SP'),
+('Eduarda Lima',        '56789012303', 'eduarda.lima@email.com', '(11) 98888-1005', 'Rua Domingos de Morais, 9','São Paulo','SP'),
 ('Escola Saber Mais',   NULL,          'compras@sabermais.edu',  '(11) 3333-2000',  'Rua do Ensino, 77',       'Guarulhos', 'SP');
 
 INSERT INTO fornecedores (razao_social, nome_fantasia, cnpj, email, telefone, cidade, uf) VALUES
-('Distribuidora Escolar Brasil Ltda', 'DEB Escolar',   '11222333000144', 'vendas@debescolar.com.br', '(11) 4000-1000', 'São Paulo',  'SP'),
-('Office Supply Comércio S.A.',       'Office Supply', '22333444000155', 'contato@officesupply.com', '(11) 4000-2000', 'Barueri',    'SP'),
-('TecInfo Distribuição Ltda',         'TecInfo',       '33444555000166', 'comercial@tecinfo.com',    '(19) 4000-3000', 'Campinas',   'SP'),
-('Editora Conhecimento Ltda',         'Ed. Conhecimento','44555666000177','pedidos@edconhecimento.com','(21) 4000-4000','Rio de Janeiro','RJ'),
-('PrintMax Suprimentos Ltda',         'PrintMax',      '55666777000188', 'vendas@printmax.com',      '(41) 4000-5000', 'Curitiba',   'PR');
+('Distribuidora Escolar Brasil Ltda', 'DEB Escolar',   '11222333000181', 'vendas@debescolar.com.br', '(11) 4000-1000', 'São Paulo',  'SP'),
+('Office Supply Comércio S.A.',       'Office Supply', '22333444000181', 'contato@officesupply.com', '(11) 4000-2000', 'Barueri',    'SP'),
+('TecInfo Distribuição Ltda',         'TecInfo',       '33444555000181', 'comercial@tecinfo.com',    '(19) 4000-3000', 'Campinas',   'SP'),
+('Editora Conhecimento Ltda',         'Ed. Conhecimento','44555666000181','pedidos@edconhecimento.com','(21) 4000-4000','Rio de Janeiro','RJ'),
+('PrintMax Suprimentos Ltda',         'PrintMax',      '55666777000181', 'vendas@printmax.com',      '(41) 4000-5000', 'Curitiba',   'PR');
 
 INSERT INTO fornecedores_produtos (id_fornecedor, id_produto, preco_compra, prazo_entrega_dias) VALUES
 (1, 1, 14.50, 5), (1, 2, 4.20, 5), (1, 3, 6.00, 5), (1, 4, 0.80, 5), (1, 5, 45.00, 10),
