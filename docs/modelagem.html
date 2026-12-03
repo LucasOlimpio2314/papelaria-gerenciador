@@ -1,0 +1,710 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Modelagem do Banco de Dados – Sistema Gerenciador de Papelaria</title><style>
+@page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+@page paisagem { size: A4 landscape; margin: 10mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #1f2933; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+h1, h2, h3 { color: #143d59; }
+h2 { font-size: 16pt; border-bottom: 2px solid #143d59; padding-bottom: 4px; margin: 0 0 10px; break-after: avoid; }
+h3 { font-size: 12pt; margin: 16px 0 6px; break-after: avoid; }
+p { margin: 6px 0; text-align: justify; }
+section { break-before: page; }
+.capa { height: 260mm; display: flex; flex-direction: column; justify-content: space-between; break-before: auto; }
+.capa .topo { border-top: 10px solid #143d59; padding-top: 18px; font-size: 11pt; color: #52606d; letter-spacing: .5px; }
+.capa h1 { font-size: 30pt; margin: 0 0 8px; line-height: 1.15; }
+.capa .sub { font-size: 14pt; color: #1f5d85; }
+.capa table { width: 100%; font-size: 10.5pt; }
+.capa td { padding: 5px 8px; border-bottom: 1px solid #d9dde2; }
+.capa td:first-child { width: 32%; color: #52606d; }
+.paisagem { page: paisagem; break-before: page; }
+.paisagem h2 { margin-bottom: 4px; }
+.diagram { width: 100%; height: auto; display: block; }
+.diagram .lines line, .diagram .lines polyline { stroke: #3e4c59; stroke-width: 1.4; fill: none; }
+.diagram line.attr { stroke: #7b8794; stroke-width: 1; }
+.diagram .ent { fill: #e3eef7; stroke: #143d59; stroke-width: 1.8; }
+.diagram .rel { fill: #fff6e0; stroke: #b7791f; stroke-width: 1.5; }
+.diagram .att { fill: #fff; stroke: #7b8794; stroke-width: 1; }
+.diagram .enttxt { font-size: 12.5px; font-weight: bold; fill: #143d59; }
+.diagram .reltxt { font-size: 12px; font-style: italic; fill: #7c4a03; }
+.diagram .atttxt { font-size: 10.5px; fill: #3e4c59; }
+.diagram .card { font-size: 11.5px; font-weight: bold; fill: #c0392b; }
+.diagram .fk polyline, .diagram .fk line { stroke: #52606d; stroke-width: 1.2; fill: none; }
+.diagram .fk circle.opt { fill: #fff; stroke: #52606d; stroke-width: 1.2; }
+.diagram .tbl { fill: #fff; stroke: #143d59; stroke-width: 1.4; }
+.diagram .tblhead { fill: #143d59; }
+.diagram .tblname { fill: #fff; font-size: 12.5px; font-weight: bold; }
+.diagram .tag { font-size: 9px; font-weight: bold; fill: #b7791f; }
+.diagram .col { font-size: 11px; fill: #1f2933; }
+.diagram .colpk { font-size: 11px; fill: #1f2933; font-weight: bold; text-decoration: underline; }
+.diagram .ctype { font-size: 9.5px; fill: #7b8794; }
+.legenda { font-size: 8.5pt; color: #52606d; margin-top: 4px; }
+.legenda b { color: #1f2933; }
+table.dd { width: 100%; border-collapse: collapse; font-size: 8.6pt; margin: 4px 0 10px; break-inside: auto; }
+table.dd th { background: #143d59; color: #fff; text-align: left; padding: 4px 6px; font-weight: 600; }
+table.dd td { border-bottom: 1px solid #d9dde2; padding: 3px 6px; vertical-align: top; }
+table.dd tr { break-inside: avoid; }
+table.dd td.mono, .mono { font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; }
+.tbloc { break-inside: avoid; }
+.tbloc .desc { margin: 0 0 2px; color: #52606d; font-size: 9.5pt; }
+.ent-list { columns: 2; column-gap: 22px; font-size: 9.6pt; }
+.ent-list p { break-inside: avoid; margin: 0 0 7px; text-align: left; }
+.pk { text-decoration: underline; font-weight: bold; }
+.box { border-left: 5px solid #1f5d85; background: #eef5fb; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+ul { margin: 4px 0 6px 18px; padding: 0; } li { margin: 2px 0; }
+code { font-family: Consolas, monospace; font-size: 9pt; background: #f4f6f8; padding: 0 3px; border-radius: 3px; }
+pre { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f6f8; padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; }
+</style></head><body>
+
+<div class="capa">
+  <div class="topo">UNINOVE · PROGRAMAÇÃO VISUAL · ATIVIDADE FINAL</div>
+  <div>
+    <h1>Sistema Gerenciador<br>de Papelaria</h1>
+    <div class="sub">Documentação de Modelagem do Banco de Dados<br>MER (Modelo Conceitual) e Modelo Físico — MySQL 8.4</div>
+  </div>
+  <table>
+    <tr><td>Disciplina</td><td>Programação Visual</td></tr>
+    <tr><td>Tecnologias</td><td>C# Windows Forms · MySQL · GitHub</td></tr>
+    <tr><td>Integrantes</td><td>[Nome completo – RA]<br>[Nome completo – RA]<br>[Nome completo – RA]</td></tr>
+    <tr><td>Repositório</td><td>[https://github.com/usuario/papelaria]</td></tr>
+    <tr><td>Data de entrega</td><td>03/12/2026</td></tr>
+  </table>
+</div>
+
+<section>
+<h2>1. Visão geral</h2>
+<p>Este documento apresenta a modelagem do banco de dados do <b>Sistema Gerenciador de Papelaria</b>, aplicação desktop
+desenvolvida em C# Windows Forms com banco de dados MySQL. A papelaria comercializa materiais escolares, de escritório,
+itens de informática, livros, impressoras e cartuchos, e o sistema controla clientes, fornecedores, produtos, estoque,
+compras, vendas, promoções e usuários.</p>
+<h3>1.1 Escopo do banco</h3>
+<ul>
+  <li><b>15 tabelas</b> físicas (mínimo exigido: 10), todas com chave primária e integridade referencial por chaves estrangeiras.</li>
+  <li><b>4 relacionamentos muitos-para-muitos (N:N)</b> (mínimo exigido: 3): Venda ↔ Produto, Fornecedor ↔ Produto,
+      Promoção ↔ Produto e Pedido de Compra ↔ Produto.</li>
+  <li>Restrições de domínio com <code>CHECK</code>, <code>UNIQUE</code>, <code>NOT NULL</code> e <code>ENUM</code>.</li>
+  <li>3 <i>views</i> de apoio: estoque baixo, histórico de vendas e vendas por produto.</li>
+  <li>Massa de dados de teste para demonstração.</li>
+</ul>
+<h3>1.2 Entidades mínimas exigidas × tabelas criadas</h3>
+<table class="dd">
+<tr><th>Exigido no enunciado</th><th>Tabela</th><th>Exigido no enunciado</th><th>Tabela</th></tr>
+<tr><td>Usuários</td><td class="mono">usuarios</td><td>ItensVenda</td><td class="mono">itens_venda</td></tr>
+<tr><td>Clientes</td><td class="mono">clientes</td><td>PedidosCompra</td><td class="mono">pedidos_compra</td></tr>
+<tr><td>Produtos</td><td class="mono">produtos</td><td>ItensPedidoCompra</td><td class="mono">itens_pedido_compra</td></tr>
+<tr><td>Categorias</td><td class="mono">categorias</td><td>Estoque</td><td class="mono">estoque</td></tr>
+<tr><td>Fornecedores</td><td class="mono">fornecedores</td><td>Promoções</td><td class="mono">promocoes</td></tr>
+<tr><td>Vendas</td><td class="mono">vendas</td><td colspan="2"><i>Adicionais:</i> <span class="mono">fornecedores_produtos,
+promocoes_produtos, movimentacoes_estoque, auditoria</span></td></tr>
+</table>
+</section>
+
+<div class="paisagem">
+<h2>2. Modelo Conceitual — Diagrama Entidade-Relacionamento (MER)</h2>
+<svg viewBox="0 0 1440 830" xmlns="http://www.w3.org/2000/svg" class="diagram" font-family="Arial, Helvetica, sans-serif">
+<g class="lines"><line x1="235.0" y1="110.0" x2="256.0" y2="110.0"/><line x1="374.0" y1="110.0" x2="395.0" y2="110.0"/><line x1="765.0" y1="110.0" x2="724.0" y2="110.0"/><line x1="606.0" y1="110.0" x2="565.0" y2="110.0"/><line x1="935.0" y1="110.0" x2="976.0" y2="110.0"/><line x1="1094.0" y1="110.0" x2="1135.0" y2="110.0"/><line x1="490.9" y1="135.0" x2="539.0" y2="244.8"/><line x1="561.0" y1="295.2" x2="609.1" y2="405.0"/><line class="attr" x1="512.0" y1="259.0" x2="430.0" y2="235.2"/><line class="attr" x1="492.3" y1="270.7" x2="432.4" y2="271.4"/><line class="attr" x1="513.3" y1="281.7" x2="428.8" y2="308.8"/><polyline points="820.0,135.0 939.2,249.9"/><polyline points="976.5,292.3 1060.0,405.0"/><line x1="235.0" y1="430.0" x2="326.0" y2="430.0"/><line x1="444.0" y1="430.0" x2="535.0" y2="430.0"/><line x1="705.0" y1="430.0" x2="801.0" y2="430.0"/><line x1="919.0" y1="430.0" x2="1015.0" y2="430.0"/><line x1="185.6" y1="735.0" x2="359.7" y2="612.7"/><line x1="410.3" y1="577.3" x2="584.4" y2="455.0"/><line x1="435.2" y1="735.0" x2="505.7" y2="618.5"/><line x1="534.3" y1="571.5" x2="604.8" y2="455.0"/><line x1="749.4" y1="735.0" x2="700.8" y2="620.3"/><line x1="679.2" y1="569.7" x2="630.6" y2="455.0"/><line class="attr" x1="663.7" y1="612.2" x2="579.9" y2="667.0"/><line class="attr" x1="672.4" y1="616.8" x2="595.5" y2="712.0"/><line x1="1063.6" y1="735.0" x2="885.6" y2="612.6"/><line x1="834.4" y1="577.4" x2="656.4" y2="455.0"/><line class="attr" x1="844.0" y1="617.6" x2="809.2" y2="667.0"/><line class="attr" x1="884.3" y1="576.8" x2="942.7" y2="533.0"/><line x1="845.0" y1="760.0" x2="871.0" y2="760.0"/><line x1="989.0" y1="760.0" x2="1015.0" y2="760.0"/><line x1="1100.0" y1="735.0" x2="1100.0" y2="626.0"/><line x1="1100.0" y1="564.0" x2="1100.0" y2="455.0"/><polyline points="480.0,85.0 480.0,35.0 1370.0,35.0 1370.0,219.0"/><polyline points="1370.0,281.0 1370.0,430.0 1185.0,430.0"/><polyline points="890.0,135.0 890.0,200.0 1270.0,200.0 1270.0,569.0"/><polyline points="1270.0,631.0 1270.0,760.0 1185.0,760.0"/></g>
+<polygon class="rel" points="315,79.0 374.0,110 315,141.0 256.0,110"/>
+<polygon class="rel" points="665,79.0 724.0,110 665,141.0 606.0,110"/>
+<polygon class="rel" points="1035,79.0 1094.0,110 1035,141.0 976.0,110"/>
+<polygon class="rel" points="550,239.0 609.0,270 550,301.0 491.0,270"/>
+<ellipse class="att" cx="395" cy="225" rx="35" ry="13"/>
+<ellipse class="att" cx="385" cy="272" rx="47" ry="13"/>
+<ellipse class="att" cx="400" cy="318" rx="29" ry="13"/>
+<polygon class="rel" points="960,239.0 1019.0,270 960,301.0 901.0,270"/>
+<polygon class="rel" points="385,399.0 444.0,430 385,461.0 326.0,430"/>
+<polygon class="rel" points="860,399.0 919.0,430 860,461.0 801.0,430"/>
+<polygon class="rel" points="385,564.0 444.0,595 385,626.0 326.0,595"/>
+<polygon class="rel" points="520,564.0 579.0,595 520,626.0 461.0,595"/>
+<polygon class="rel" points="690,564.0 749.0,595 690,626.0 631.0,595"/>
+<ellipse class="att" cx="560" cy="680" rx="41" ry="13"/>
+<ellipse class="att" cx="585" cy="725" rx="44" ry="13"/>
+<polygon class="rel" points="860,564.0 919.0,595 860,626.0 801.0,595"/>
+<ellipse class="att" cx="800" cy="680" rx="35" ry="13"/>
+<ellipse class="att" cx="960" cy="520" rx="47" ry="13"/>
+<polygon class="rel" points="930,729.0 989.0,760 930,791.0 871.0,760"/>
+<polygon class="rel" points="1100,564.0 1159.0,595 1100,626.0 1041.0,595"/>
+<polygon class="rel" points="1370,219.0 1429.0,250 1370,281.0 1311.0,250"/>
+<polygon class="rel" points="1270,569.0 1329.0,600 1270,631.0 1211.0,600"/>
+<rect class="ent" x="65.0" y="85.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="395.0" y="85.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="765.0" y="85.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="1135.0" y="85.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="65.0" y="405.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="535.0" y="405.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="1015.0" y="405.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="65.0" y="735.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="335.0" y="735.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="675.0" y="735.0" width="170" height="50" rx="3"/>
+<rect class="ent" x="1015.0" y="735.0" width="170" height="50" rx="3"/>
+<text x="242" y="128" class="card" text-anchor="middle">(0,1)</text>
+<text x="388" y="100" class="card" text-anchor="middle">(0,N)</text>
+<text x="315" y="114" class="reltxt" text-anchor="middle">realiza</text>
+<text x="751" y="100" class="card" text-anchor="middle">(1,1)</text>
+<text x="579" y="128" class="card" text-anchor="middle">(0,N)</text>
+<text x="665" y="114" class="reltxt" text-anchor="middle">registra</text>
+<text x="949" y="128" class="card" text-anchor="middle">(0,1)</text>
+<text x="1121" y="100" class="card" text-anchor="middle">(0,N)</text>
+<text x="1035" y="114" class="reltxt" text-anchor="middle">gera</text>
+<text x="495" y="183" class="card" text-anchor="middle">(0,N)</text>
+<text x="605" y="365" class="card" text-anchor="middle">(1,N)</text>
+<text x="550" y="274" class="reltxt" text-anchor="middle">contém</text>
+<text x="395" y="229" class="atttxt" text-anchor="middle">quantidade</text>
+<text x="385" y="276" class="atttxt" text-anchor="middle">preço_unitário</text>
+<text x="400" y="322" class="atttxt" text-anchor="middle">desconto</text>
+<text x="812" y="168" class="card" text-anchor="middle">(1,1)</text>
+<text x="1080" y="384" class="card" text-anchor="middle">(0,N)</text>
+<text x="960" y="274" class="reltxt" text-anchor="middle">executa</text>
+<text x="267" y="448" class="card" text-anchor="middle">(0,N)</text>
+<text x="503" y="420" class="card" text-anchor="middle">(1,N)</text>
+<text x="385" y="434" class="reltxt" text-anchor="middle">aplica-se</text>
+<text x="739" y="448" class="card" text-anchor="middle">(1,1)</text>
+<text x="981" y="420" class="card" text-anchor="middle">(0,N)</text>
+<text x="860" y="434" class="reltxt" text-anchor="middle">movimenta</text>
+<text x="255" y="708" class="card" text-anchor="middle">(1,1)</text>
+<text x="515" y="490" class="card" text-anchor="middle">(0,N)</text>
+<text x="385" y="599" class="reltxt" text-anchor="middle">classifica</text>
+<text x="472" y="705" class="card" text-anchor="middle">(1,1)</text>
+<text x="568" y="493" class="card" text-anchor="middle">(1,1)</text>
+<text x="520" y="599" class="reltxt" text-anchor="middle">possui</text>
+<text x="745" y="693" class="card" text-anchor="middle">(0,N)</text>
+<text x="635" y="505" class="card" text-anchor="middle">(0,N)</text>
+<text x="690" y="599" class="reltxt" text-anchor="middle">fornece</text>
+<text x="560" y="684" class="atttxt" text-anchor="middle">preço_compra</text>
+<text x="585" y="729" class="atttxt" text-anchor="middle">prazo_entrega</text>
+<text x="1009" y="685" class="card" text-anchor="middle">(0,N)</text>
+<text x="711" y="513" class="card" text-anchor="middle">(1,N)</text>
+<text x="860" y="599" class="reltxt" text-anchor="middle">inclui</text>
+<text x="800" y="684" class="atttxt" text-anchor="middle">quantidade</text>
+<text x="960" y="524" class="atttxt" text-anchor="middle">custo_unitário</text>
+<text x="854" y="778" class="card" text-anchor="middle">(1,1)</text>
+<text x="1006" y="750" class="card" text-anchor="middle">(0,N)</text>
+<text x="930" y="764" class="reltxt" text-anchor="middle">recebe</text>
+<text x="1114" y="701" class="card" text-anchor="middle">(0,1)</text>
+<text x="1086" y="497" class="card" text-anchor="middle">(0,N)</text>
+<text x="1100" y="599" class="reltxt" text-anchor="middle">origina</text>
+<text x="500" y="62" class="card" text-anchor="middle">(0,1)</text>
+<text x="1220" y="422" class="card" text-anchor="middle">(0,N)</text>
+<text x="1370" y="254" class="reltxt" text-anchor="middle">gera</text>
+<text x="912" y="172" class="card" text-anchor="middle">(1,1)</text>
+<text x="1225" y="752" class="card" text-anchor="middle">(0,N)</text>
+<text x="1270" y="604" class="reltxt" text-anchor="middle">emite</text>
+<text x="150" y="115" class="enttxt" text-anchor="middle">CLIENTE</text>
+<text x="480" y="115" class="enttxt" text-anchor="middle">VENDA</text>
+<text x="850" y="115" class="enttxt" text-anchor="middle">USUÁRIO</text>
+<text x="1220" y="115" class="enttxt" text-anchor="middle">AUDITORIA</text>
+<text x="150" y="435" class="enttxt" text-anchor="middle">PROMOÇÃO</text>
+<text x="620" y="435" class="enttxt" text-anchor="middle">PRODUTO</text>
+<text x="1100" y="428" class="enttxt" text-anchor="middle">MOVIMENTAÇÃO</text>
+<text x="1100" y="442" class="enttxt" text-anchor="middle">DE ESTOQUE</text>
+<text x="150" y="765" class="enttxt" text-anchor="middle">CATEGORIA</text>
+<text x="420" y="765" class="enttxt" text-anchor="middle">ESTOQUE</text>
+<text x="760" y="765" class="enttxt" text-anchor="middle">FORNECEDOR</text>
+<text x="1100" y="758" class="enttxt" text-anchor="middle">PEDIDO DE</text>
+<text x="1100" y="772" class="enttxt" text-anchor="middle">COMPRA</text>
+</svg>
+<p class="legenda"><b>Notação de Peter Chen.</b> Retângulo = entidade · Losango = relacionamento · Elipse = atributo de
+relacionamento · Cardinalidades no formato (mínimo, máximo), lidas a partir da entidade oposta. Os relacionamentos
+<i>contém</i>, <i>fornece</i>, <i>aplica-se</i> e <i>inclui</i> são N:N.</p>
+</div>
+
+<section>
+<h2>2. Modelo Conceitual — Entidades, atributos e cardinalidades</h2>
+<h3>2.1 Entidades e atributos</h3>
+<p class="legenda">Atributo identificador sublinhado. As chaves estrangeiras não aparecem no modelo conceitual, pois são
+representadas pelos relacionamentos.</p>
+<div class="ent-list"><p><b>USUÁRIO</b> (<span class="pk">id_usuario</span>, nome, login, senha_hash, perfil, ativo, criado_em)</p>
+<p><b>CLIENTE</b> (<span class="pk">id_cliente</span>, nome, cpf, email, telefone, endereco, cidade, uf, data_cadastro, ativo)</p>
+<p><b>CATEGORIA</b> (<span class="pk">id_categoria</span>, nome, descricao)</p>
+<p><b>PRODUTO</b> (<span class="pk">id_produto</span>, codigo_barras, nome, descricao, unidade, preco_custo, preco_venda, ativo)</p>
+<p><b>ESTOQUE</b> (<span class="pk">id_estoque</span>, quantidade, estoque_minimo, localizacao, atualizado_em)</p>
+<p><b>FORNECEDOR</b> (<span class="pk">id_fornecedor</span>, razao_social, nome_fantasia, cnpj, email, telefone, endereco, cidade, uf, ativo)</p>
+<p><b>PROMOÇÃO</b> (<span class="pk">id_promocao</span>, nome, descricao, percentual_desconto, data_inicio, data_fim, ativa)</p>
+<p><b>VENDA</b> (<span class="pk">id_venda</span>, data_hora, subtotal, desconto, valor_total, forma_pagamento, status)</p>
+<p><b>PEDIDO DE COMPRA</b> (<span class="pk">id_pedido_compra</span>, data_pedido, data_recebimento, status, valor_total, observacao)</p>
+<p><b>MOVIMENTAÇÃO DE ESTOQUE</b> (<span class="pk">id_movimentacao</span>, tipo, quantidade, motivo, observacao, data_hora)</p>
+<p><b>AUDITORIA</b> (<span class="pk">id_auditoria</span>, tabela, operacao, id_registro, detalhes, data_hora)</p></div>
+<h3>2.2 Relacionamentos e cardinalidades</h3>
+<table class="dd"><tr><th>Entidade</th><th>Relacionamento</th><th>Entidade</th><th>Card.</th><th>Regra de negócio</th></tr>
+<tr><td>CLIENTE</td><td><i>realiza</i></td><td>VENDA</td><td><b>1:N</b></td><td>Um cliente realiza zero ou mais vendas; uma venda pode não ter cliente identificado (consumidor).</td></tr>
+<tr><td>USUÁRIO</td><td><i>registra</i></td><td>VENDA</td><td><b>1:N</b></td><td>Toda venda é registrada por exatamente um usuário (vendedor).</td></tr>
+<tr><td>USUÁRIO</td><td><i>gera</i></td><td>AUDITORIA</td><td><b>1:N</b></td><td>Cada operação auditada pode estar associada a um usuário.</td></tr>
+<tr><td>VENDA</td><td><i>contém</i></td><td>PRODUTO</td><td><b>N:N</b></td><td>Uma venda contém um ou mais produtos; um produto aparece em várias vendas → <b>itens_venda</b>.</td></tr>
+<tr><td>FORNECEDOR</td><td><i>fornece</i></td><td>PRODUTO</td><td><b>N:N</b></td><td>Um fornecedor fornece vários produtos e um produto pode ter vários fornecedores → <b>fornecedores_produtos</b>.</td></tr>
+<tr><td>PROMOÇÃO</td><td><i>aplica-se</i></td><td>PRODUTO</td><td><b>N:N</b></td><td>Uma promoção abrange vários produtos e um produto participa de várias promoções → <b>promocoes_produtos</b>.</td></tr>
+<tr><td>PEDIDO DE COMPRA</td><td><i>inclui</i></td><td>PRODUTO</td><td><b>N:N</b></td><td>Um pedido inclui um ou mais produtos; um produto aparece em vários pedidos → <b>itens_pedido_compra</b>.</td></tr>
+<tr><td>CATEGORIA</td><td><i>classifica</i></td><td>PRODUTO</td><td><b>1:N</b></td><td>Todo produto pertence a exatamente uma categoria.</td></tr>
+<tr><td>PRODUTO</td><td><i>possui</i></td><td>ESTOQUE</td><td><b>1:1</b></td><td>Cada produto possui exatamente um registro de saldo de estoque.</td></tr>
+<tr><td>FORNECEDOR</td><td><i>recebe</i></td><td>PEDIDO DE COMPRA</td><td><b>1:N</b></td><td>Cada pedido de compra é emitido para um único fornecedor.</td></tr>
+<tr><td>USUÁRIO</td><td><i>emite</i></td><td>PEDIDO DE COMPRA</td><td><b>1:N</b></td><td>Cada pedido de compra é emitido por um usuário.</td></tr>
+<tr><td>PRODUTO</td><td><i>movimenta</i></td><td>MOVIMENTAÇÃO</td><td><b>1:N</b></td><td>Cada movimentação de estoque refere-se a um único produto.</td></tr>
+<tr><td>USUÁRIO</td><td><i>executa</i></td><td>MOVIMENTAÇÃO</td><td><b>1:N</b></td><td>Toda movimentação é executada por um usuário.</td></tr>
+<tr><td>VENDA</td><td><i>gera</i></td><td>MOVIMENTAÇÃO</td><td><b>1:N</b></td><td>Uma venda gera movimentações de saída (opcional para ajustes/perdas).</td></tr>
+<tr><td>PEDIDO DE COMPRA</td><td><i>origina</i></td><td>MOVIMENTAÇÃO</td><td><b>1:N</b></td><td>O recebimento de um pedido gera movimentações de entrada.</td></tr>
+</table>
+</section>
+
+<div class="paisagem">
+<h2>3. Modelo Físico — Diagrama de tabelas (MySQL)</h2>
+<svg viewBox="0 0 1520 790" xmlns="http://www.w3.org/2000/svg" class="diagram" font-family="Arial, Helvetica, sans-serif">
+<g class="fk"><polyline stroke-dasharray="5 3" points="138.0,530.0 138.0,451.0"/><line x1="138.0" y1="516.0" x2="131.0" y2="530.0"/><line x1="138.0" y1="516.0" x2="138.0" y2="530.0"/><line x1="138.0" y1="516.0" x2="145.0" y2="530.0"/><circle cx="138.0" cy="507.0" r="4.5" class="opt"/><line x1="131.0" y1="459.0" x2="145.0" y2="459.0"/><circle cx="138.0" cy="470.0" r="4.5" class="opt"/><polyline points="758.0,530.0 758.0,375.0"/><line x1="765.0" y1="522.0" x2="751.0" y2="522.0"/><line x1="765.0" y1="516.0" x2="751.0" y2="516.0"/><line x1="751.0" y1="383.0" x2="765.0" y2="383.0"/><line x1="751.0" y1="389.0" x2="765.0" y2="389.0"/><polyline points="1186.0,310.0 1260.0,310.0"/><line x1="1200.0" y1="310.0" x2="1186.0" y2="303.0"/><line x1="1200.0" y1="310.0" x2="1186.0" y2="310.0"/><line x1="1200.0" y1="310.0" x2="1186.0" y2="317.0"/><circle cx="1209.0" cy="310.0" r="4.5" class="opt"/><line x1="1252.0" y1="303.0" x2="1252.0" y2="317.0"/><line x1="1246.0" y1="303.0" x2="1246.0" y2="317.0"/><polyline points="950.0,310.0 876.0,310.0"/><line x1="936.0" y1="310.0" x2="950.0" y2="317.0"/><line x1="936.0" y1="310.0" x2="950.0" y2="310.0"/><line x1="936.0" y1="310.0" x2="950.0" y2="303.0"/><circle cx="927.0" cy="310.0" r="4.5" class="opt"/><line x1="884.0" y1="317.0" x2="884.0" y2="303.0"/><line x1="890.0" y1="317.0" x2="890.0" y2="303.0"/><polyline points="1186.0,597.0 1260.0,597.0"/><line x1="1200.0" y1="597.0" x2="1186.0" y2="590.0"/><line x1="1200.0" y1="597.0" x2="1186.0" y2="597.0"/><line x1="1200.0" y1="597.0" x2="1186.0" y2="604.0"/><circle cx="1209.0" cy="597.0" r="4.5" class="opt"/><line x1="1252.0" y1="590.0" x2="1252.0" y2="604.0"/><line x1="1246.0" y1="590.0" x2="1246.0" y2="604.0"/><polyline points="1002.0,530.0 849.2,375.0"/><line x1="992.1" y1="520.0" x2="997.0" y2="534.9"/><line x1="992.1" y1="520.0" x2="1002.0" y2="530.0"/><line x1="992.1" y1="520.0" x2="1006.9" y2="525.1"/><circle cx="985.8" cy="513.6" r="4.5" class="opt"/><line x1="849.8" y1="385.6" x2="859.8" y2="375.8"/><line x1="854.0" y1="389.9" x2="864.0" y2="380.1"/><polyline points="566.0,337.5 640.0,337.5"/><line x1="580.0" y1="337.5" x2="566.0" y2="330.5"/><line x1="580.0" y1="337.5" x2="566.0" y2="337.5"/><line x1="580.0" y1="337.5" x2="566.0" y2="344.5"/><circle cx="589.0" cy="337.5" r="4.5" class="opt"/><line x1="632.0" y1="330.5" x2="632.0" y2="344.5"/><line x1="626.0" y1="330.5" x2="626.0" y2="344.5"/><polyline points="448.0,300.0 448.0,205.0"/><line x1="448.0" y1="286.0" x2="441.0" y2="300.0"/><line x1="448.0" y1="286.0" x2="448.0" y2="300.0"/><line x1="448.0" y1="286.0" x2="455.0" y2="300.0"/><circle cx="448.0" cy="277.0" r="4.5" class="opt"/><line x1="441.0" y1="213.0" x2="455.0" y2="213.0"/><line x1="441.0" y1="219.0" x2="455.0" y2="219.0"/><polyline stroke-dasharray="5 3" points="448.0,720.0 448.0,748.0 1360.0,748.0 1360.0,692.0"/><line x1="448.0" y1="734.0" x2="455.0" y2="720.0"/><line x1="448.0" y1="734.0" x2="448.0" y2="720.0"/><line x1="448.0" y1="734.0" x2="441.0" y2="720.0"/><circle cx="448.0" cy="743.0" r="4.5" class="opt"/><line x1="1353.0" y1="700.0" x2="1367.0" y2="700.0"/><circle cx="1360.0" cy="711.0" r="4.5" class="opt"/><polyline points="537.8,530.0 675.7,375.0"/><line x1="547.1" y1="519.5" x2="532.6" y2="525.3"/><line x1="547.1" y1="519.5" x2="537.8" y2="530.0"/><line x1="547.1" y1="519.5" x2="543.1" y2="534.7"/><circle cx="553.1" cy="512.8" r="4.5" class="opt"/><line x1="665.2" y1="376.3" x2="675.6" y2="385.6"/><line x1="661.2" y1="380.8" x2="671.6" y2="390.1"/><polyline points="330.0,533.7 229.6,451.0"/><line x1="319.2" y1="524.8" x2="325.5" y2="539.1"/><line x1="319.2" y1="524.8" x2="330.0" y2="533.7"/><line x1="319.2" y1="524.8" x2="334.5" y2="528.3"/><circle cx="312.3" cy="519.1" r="4.5" class="opt"/><line x1="231.3" y1="461.5" x2="240.2" y2="450.7"/><line x1="236.0" y1="465.3" x2="244.9" y2="454.5"/><polyline stroke-dasharray="5 3" points="566.0,600.0 598.0,600.0 598.0,80.0 566.0,80.0"/><line x1="580.0" y1="600.0" x2="566.0" y2="593.0"/><line x1="580.0" y1="600.0" x2="566.0" y2="600.0"/><line x1="580.0" y1="600.0" x2="566.0" y2="607.0"/><circle cx="589.0" cy="600.0" r="4.5" class="opt"/><line x1="574.0" y1="87.0" x2="574.0" y2="73.0"/><circle cx="585.0" cy="80.0" r="4.5" class="opt"/><polyline points="1378.0,530.0 1378.0,422.0"/><line x1="1378.0" y1="516.0" x2="1371.0" y2="530.0"/><line x1="1378.0" y1="516.0" x2="1378.0" y2="530.0"/><line x1="1378.0" y1="516.0" x2="1385.0" y2="530.0"/><circle cx="1378.0" cy="507.0" r="4.5" class="opt"/><line x1="1371.0" y1="430.0" x2="1385.0" y2="430.0"/><line x1="1371.0" y1="436.0" x2="1385.0" y2="436.0"/><polyline points="1440.0,692.0 1440.0,772.0 8.0,772.0 8.0,360.0 20.0,360.0"/><line x1="1440.0" y1="706.0" x2="1447.0" y2="692.0"/><line x1="1440.0" y1="706.0" x2="1440.0" y2="692.0"/><line x1="1440.0" y1="706.0" x2="1433.0" y2="692.0"/><circle cx="1440.0" cy="715.0" r="4.5" class="opt"/><line x1="12.0" y1="353.0" x2="12.0" y2="367.0"/><line x1="6.0" y1="353.0" x2="6.0" y2="367.0"/><polyline points="758.0,190.0 758.0,103.0"/><line x1="758.0" y1="176.0" x2="751.0" y2="190.0"/><line x1="758.0" y1="176.0" x2="758.0" y2="190.0"/><line x1="758.0" y1="176.0" x2="765.0" y2="190.0"/><circle cx="758.0" cy="167.0" r="4.5" class="opt"/><line x1="751.0" y1="111.0" x2="765.0" y2="111.0"/><line x1="751.0" y1="117.0" x2="765.0" y2="117.0"/><polyline points="1023.4,86.0 876.0,195.1"/><line x1="1012.2" y1="94.3" x2="1027.6" y2="91.6"/><line x1="1012.2" y1="94.3" x2="1023.4" y2="86.0"/><line x1="1012.2" y1="94.3" x2="1019.3" y2="80.4"/><circle cx="1004.9" cy="99.7" r="4.5" class="opt"/><line x1="886.6" y1="196.0" x2="878.3" y2="184.8"/><line x1="891.4" y1="192.4" x2="883.1" y2="181.2"/><polyline points="1186.0,53.0 1260.0,53.0"/><line x1="1200.0" y1="53.0" x2="1186.0" y2="46.0"/><line x1="1200.0" y1="53.0" x2="1186.0" y2="53.0"/><line x1="1200.0" y1="53.0" x2="1186.0" y2="60.0"/><circle cx="1209.0" cy="53.0" r="4.5" class="opt"/><line x1="1252.0" y1="46.0" x2="1252.0" y2="60.0"/><line x1="1246.0" y1="46.0" x2="1246.0" y2="60.0"/><polyline stroke-dasharray="5 3" points="330.0,112.5 256.0,112.5"/><line x1="316.0" y1="112.5" x2="330.0" y2="119.5"/><line x1="316.0" y1="112.5" x2="330.0" y2="112.5"/><line x1="316.0" y1="112.5" x2="330.0" y2="105.5"/><circle cx="307.0" cy="112.5" r="4.5" class="opt"/><line x1="264.0" y1="119.5" x2="264.0" y2="105.5"/><circle cx="275.0" cy="112.5" r="4.5" class="opt"/><polyline points="339.0,205.0 227.0,300.0"/><line x1="328.3" y1="214.1" x2="343.5" y2="210.3"/><line x1="328.3" y1="214.1" x2="339.0" y2="205.0"/><line x1="328.3" y1="214.1" x2="334.4" y2="199.7"/><circle cx="321.4" cy="219.9" r="4.5" class="opt"/><line x1="237.6" y1="300.2" x2="228.6" y2="289.5"/><line x1="242.2" y1="296.3" x2="233.1" y2="285.6"/></g>
+<rect class="tbl" x="20" y="20" width="236" height="202" rx="4"/>
+<path class="tblhead" d="M20,24 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="28" y="37" class="tblname">clientes</text>
+<text x="26" y="59" class="tag">PK</text>
+<text x="58" y="59" class="colpk">id_cliente</text>
+<text x="250" y="59" class="ctype" text-anchor="end">INT NN</text>
+<text x="26" y="76" class="tag"></text>
+<text x="58" y="76" class="col">nome</text>
+<text x="250" y="76" class="ctype" text-anchor="end">VARCHAR(120) NN</text>
+<text x="26" y="93" class="tag"></text>
+<text x="58" y="93" class="col">cpf</text>
+<text x="250" y="93" class="ctype" text-anchor="end">CHAR(11)</text>
+<text x="26" y="110" class="tag"></text>
+<text x="58" y="110" class="col">email</text>
+<text x="250" y="110" class="ctype" text-anchor="end">VARCHAR(120)</text>
+<text x="26" y="127" class="tag"></text>
+<text x="58" y="127" class="col">telefone</text>
+<text x="250" y="127" class="ctype" text-anchor="end">VARCHAR(20)</text>
+<text x="26" y="144" class="tag"></text>
+<text x="58" y="144" class="col">endereco</text>
+<text x="250" y="144" class="ctype" text-anchor="end">VARCHAR(150)</text>
+<text x="26" y="161" class="tag"></text>
+<text x="58" y="161" class="col">cidade</text>
+<text x="250" y="161" class="ctype" text-anchor="end">VARCHAR(80)</text>
+<text x="26" y="178" class="tag"></text>
+<text x="58" y="178" class="col">uf</text>
+<text x="250" y="178" class="ctype" text-anchor="end">CHAR(2)</text>
+<text x="26" y="195" class="tag"></text>
+<text x="58" y="195" class="col">data_cadastro</text>
+<text x="250" y="195" class="ctype" text-anchor="end">DATETIME NN</text>
+<text x="26" y="212" class="tag"></text>
+<text x="58" y="212" class="col">ativo</text>
+<text x="250" y="212" class="ctype" text-anchor="end">TINYINT(1) NN</text>
+<rect class="tbl" x="20" y="300" width="236" height="151" rx="4"/>
+<path class="tblhead" d="M20,304 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="28" y="317" class="tblname">usuarios</text>
+<text x="26" y="339" class="tag">PK</text>
+<text x="58" y="339" class="colpk">id_usuario</text>
+<text x="250" y="339" class="ctype" text-anchor="end">INT NN</text>
+<text x="26" y="356" class="tag"></text>
+<text x="58" y="356" class="col">nome</text>
+<text x="250" y="356" class="ctype" text-anchor="end">VARCHAR(100) NN</text>
+<text x="26" y="373" class="tag"></text>
+<text x="58" y="373" class="col">login</text>
+<text x="250" y="373" class="ctype" text-anchor="end">VARCHAR(40) NN</text>
+<text x="26" y="390" class="tag"></text>
+<text x="58" y="390" class="col">senha_hash</text>
+<text x="250" y="390" class="ctype" text-anchor="end">CHAR(64) NN</text>
+<text x="26" y="407" class="tag"></text>
+<text x="58" y="407" class="col">perfil</text>
+<text x="250" y="407" class="ctype" text-anchor="end">ENUM NN</text>
+<text x="26" y="424" class="tag"></text>
+<text x="58" y="424" class="col">ativo</text>
+<text x="250" y="424" class="ctype" text-anchor="end">TINYINT(1) NN</text>
+<text x="26" y="441" class="tag"></text>
+<text x="58" y="441" class="col">criado_em</text>
+<text x="250" y="441" class="ctype" text-anchor="end">DATETIME NN</text>
+<rect class="tbl" x="20" y="530" width="236" height="151" rx="4"/>
+<path class="tblhead" d="M20,534 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="28" y="547" class="tblname">auditoria</text>
+<text x="26" y="569" class="tag">PK</text>
+<text x="58" y="569" class="colpk">id_auditoria</text>
+<text x="250" y="569" class="ctype" text-anchor="end">BIGINT NN</text>
+<text x="26" y="586" class="tag">FK</text>
+<text x="58" y="586" class="col">id_usuario</text>
+<text x="250" y="586" class="ctype" text-anchor="end">INT</text>
+<text x="26" y="603" class="tag"></text>
+<text x="58" y="603" class="col">tabela</text>
+<text x="250" y="603" class="ctype" text-anchor="end">VARCHAR(40) NN</text>
+<text x="26" y="620" class="tag"></text>
+<text x="58" y="620" class="col">operacao</text>
+<text x="250" y="620" class="ctype" text-anchor="end">ENUM NN</text>
+<text x="26" y="637" class="tag"></text>
+<text x="58" y="637" class="col">id_registro</text>
+<text x="250" y="637" class="ctype" text-anchor="end">INT</text>
+<text x="26" y="654" class="tag"></text>
+<text x="58" y="654" class="col">detalhes</text>
+<text x="250" y="654" class="ctype" text-anchor="end">VARCHAR(500)</text>
+<text x="26" y="671" class="tag"></text>
+<text x="58" y="671" class="col">data_hora</text>
+<text x="250" y="671" class="ctype" text-anchor="end">DATETIME NN</text>
+<rect class="tbl" x="330" y="20" width="236" height="185" rx="4"/>
+<path class="tblhead" d="M330,24 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="338" y="37" class="tblname">vendas</text>
+<text x="336" y="59" class="tag">PK</text>
+<text x="368" y="59" class="colpk">id_venda</text>
+<text x="560" y="59" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="76" class="tag">FK</text>
+<text x="368" y="76" class="col">id_cliente</text>
+<text x="560" y="76" class="ctype" text-anchor="end">INT</text>
+<text x="336" y="93" class="tag">FK</text>
+<text x="368" y="93" class="col">id_usuario</text>
+<text x="560" y="93" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="110" class="tag"></text>
+<text x="368" y="110" class="col">data_hora</text>
+<text x="560" y="110" class="ctype" text-anchor="end">DATETIME NN</text>
+<text x="336" y="127" class="tag"></text>
+<text x="368" y="127" class="col">subtotal</text>
+<text x="560" y="127" class="ctype" text-anchor="end">DECIMAL(12,2) NN</text>
+<text x="336" y="144" class="tag"></text>
+<text x="368" y="144" class="col">desconto</text>
+<text x="560" y="144" class="ctype" text-anchor="end">DECIMAL(12,2) NN</text>
+<text x="336" y="161" class="tag"></text>
+<text x="368" y="161" class="col">valor_total</text>
+<text x="560" y="161" class="ctype" text-anchor="end">DECIMAL(12,2) NN</text>
+<text x="336" y="178" class="tag"></text>
+<text x="368" y="178" class="col">forma_pagamento</text>
+<text x="560" y="178" class="ctype" text-anchor="end">ENUM NN</text>
+<text x="336" y="195" class="tag"></text>
+<text x="368" y="195" class="col">status</text>
+<text x="560" y="195" class="ctype" text-anchor="end">ENUM NN</text>
+<rect class="tbl" x="330" y="300" width="236" height="151" rx="4"/>
+<path class="tblhead" d="M330,304 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="338" y="317" class="tblname">itens_venda</text>
+<text x="336" y="339" class="tag">PK</text>
+<text x="368" y="339" class="colpk">id_item_venda</text>
+<text x="560" y="339" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="356" class="tag">FK</text>
+<text x="368" y="356" class="col">id_venda</text>
+<text x="560" y="356" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="373" class="tag">FK</text>
+<text x="368" y="373" class="col">id_produto</text>
+<text x="560" y="373" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="390" class="tag"></text>
+<text x="368" y="390" class="col">quantidade</text>
+<text x="560" y="390" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="407" class="tag"></text>
+<text x="368" y="407" class="col">preco_unitario</text>
+<text x="560" y="407" class="ctype" text-anchor="end">DECIMAL(10,2) NN</text>
+<text x="336" y="424" class="tag"></text>
+<text x="368" y="424" class="col">desconto</text>
+<text x="560" y="424" class="ctype" text-anchor="end">DECIMAL(10,2) NN</text>
+<text x="336" y="441" class="tag"></text>
+<text x="368" y="441" class="col">subtotal</text>
+<text x="560" y="441" class="ctype" text-anchor="end">DECIMAL(12,2)</text>
+<rect class="tbl" x="330" y="530" width="236" height="202" rx="4"/>
+<path class="tblhead" d="M330,534 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="338" y="547" class="tblname">movimentacoes_estoque</text>
+<text x="336" y="569" class="tag">PK</text>
+<text x="368" y="569" class="colpk">id_movimentacao</text>
+<text x="560" y="569" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="586" class="tag">FK</text>
+<text x="368" y="586" class="col">id_produto</text>
+<text x="560" y="586" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="603" class="tag">FK</text>
+<text x="368" y="603" class="col">id_usuario</text>
+<text x="560" y="603" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="620" class="tag"></text>
+<text x="368" y="620" class="col">tipo</text>
+<text x="560" y="620" class="ctype" text-anchor="end">ENUM NN</text>
+<text x="336" y="637" class="tag"></text>
+<text x="368" y="637" class="col">quantidade</text>
+<text x="560" y="637" class="ctype" text-anchor="end">INT NN</text>
+<text x="336" y="654" class="tag"></text>
+<text x="368" y="654" class="col">motivo</text>
+<text x="560" y="654" class="ctype" text-anchor="end">ENUM NN</text>
+<text x="336" y="671" class="tag">FK</text>
+<text x="368" y="671" class="col">id_venda</text>
+<text x="560" y="671" class="ctype" text-anchor="end">INT</text>
+<text x="336" y="688" class="tag">FK</text>
+<text x="368" y="688" class="col">id_pedido_compra</text>
+<text x="560" y="688" class="ctype" text-anchor="end">INT</text>
+<text x="336" y="705" class="tag"></text>
+<text x="368" y="705" class="col">observacao</text>
+<text x="560" y="705" class="ctype" text-anchor="end">VARCHAR(255)</text>
+<text x="336" y="722" class="tag"></text>
+<text x="368" y="722" class="col">data_hora</text>
+<text x="560" y="722" class="ctype" text-anchor="end">DATETIME NN</text>
+<rect class="tbl" x="640" y="20" width="236" height="83" rx="4"/>
+<path class="tblhead" d="M640,24 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="648" y="37" class="tblname">categorias</text>
+<text x="646" y="59" class="tag">PK</text>
+<text x="678" y="59" class="colpk">id_categoria</text>
+<text x="870" y="59" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="76" class="tag"></text>
+<text x="678" y="76" class="col">nome</text>
+<text x="870" y="76" class="ctype" text-anchor="end">VARCHAR(60) NN</text>
+<text x="646" y="93" class="tag"></text>
+<text x="678" y="93" class="col">descricao</text>
+<text x="870" y="93" class="ctype" text-anchor="end">VARCHAR(255)</text>
+<rect class="tbl" x="640" y="190" width="236" height="185" rx="4"/>
+<path class="tblhead" d="M640,194 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="648" y="207" class="tblname">produtos</text>
+<text x="646" y="229" class="tag">PK</text>
+<text x="678" y="229" class="colpk">id_produto</text>
+<text x="870" y="229" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="246" class="tag">FK</text>
+<text x="678" y="246" class="col">id_categoria</text>
+<text x="870" y="246" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="263" class="tag"></text>
+<text x="678" y="263" class="col">codigo_barras</text>
+<text x="870" y="263" class="ctype" text-anchor="end">VARCHAR(20)</text>
+<text x="646" y="280" class="tag"></text>
+<text x="678" y="280" class="col">nome</text>
+<text x="870" y="280" class="ctype" text-anchor="end">VARCHAR(120) NN</text>
+<text x="646" y="297" class="tag"></text>
+<text x="678" y="297" class="col">descricao</text>
+<text x="870" y="297" class="ctype" text-anchor="end">VARCHAR(255)</text>
+<text x="646" y="314" class="tag"></text>
+<text x="678" y="314" class="col">unidade</text>
+<text x="870" y="314" class="ctype" text-anchor="end">VARCHAR(5) NN</text>
+<text x="646" y="331" class="tag"></text>
+<text x="678" y="331" class="col">preco_custo</text>
+<text x="870" y="331" class="ctype" text-anchor="end">DECIMAL(10,2) NN</text>
+<text x="646" y="348" class="tag"></text>
+<text x="678" y="348" class="col">preco_venda</text>
+<text x="870" y="348" class="ctype" text-anchor="end">DECIMAL(10,2) NN</text>
+<text x="646" y="365" class="tag"></text>
+<text x="678" y="365" class="col">ativo</text>
+<text x="870" y="365" class="ctype" text-anchor="end">TINYINT(1) NN</text>
+<rect class="tbl" x="640" y="530" width="236" height="134" rx="4"/>
+<path class="tblhead" d="M640,534 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="648" y="547" class="tblname">estoque</text>
+<text x="646" y="569" class="tag">PK</text>
+<text x="678" y="569" class="colpk">id_estoque</text>
+<text x="870" y="569" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="586" class="tag">FK</text>
+<text x="678" y="586" class="col">id_produto</text>
+<text x="870" y="586" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="603" class="tag"></text>
+<text x="678" y="603" class="col">quantidade</text>
+<text x="870" y="603" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="620" class="tag"></text>
+<text x="678" y="620" class="col">estoque_minimo</text>
+<text x="870" y="620" class="ctype" text-anchor="end">INT NN</text>
+<text x="646" y="637" class="tag"></text>
+<text x="678" y="637" class="col">localizacao</text>
+<text x="870" y="637" class="ctype" text-anchor="end">VARCHAR(40)</text>
+<text x="646" y="654" class="tag"></text>
+<text x="678" y="654" class="col">atualizado_em</text>
+<text x="870" y="654" class="ctype" text-anchor="end">DATETIME NN</text>
+<rect class="tbl" x="950" y="20" width="236" height="66" rx="4"/>
+<path class="tblhead" d="M950,24 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="958" y="37" class="tblname">promocoes_produtos</text>
+<text x="956" y="59" class="tag">PK FK</text>
+<text x="988" y="59" class="colpk">id_promocao</text>
+<text x="1180" y="59" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="76" class="tag">PK FK</text>
+<text x="988" y="76" class="colpk">id_produto</text>
+<text x="1180" y="76" class="ctype" text-anchor="end">INT NN</text>
+<rect class="tbl" x="950" y="260" width="236" height="100" rx="4"/>
+<path class="tblhead" d="M950,264 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="958" y="277" class="tblname">fornecedores_produtos</text>
+<text x="956" y="299" class="tag">PK FK</text>
+<text x="988" y="299" class="colpk">id_fornecedor</text>
+<text x="1180" y="299" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="316" class="tag">PK FK</text>
+<text x="988" y="316" class="colpk">id_produto</text>
+<text x="1180" y="316" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="333" class="tag"></text>
+<text x="988" y="333" class="col">preco_compra</text>
+<text x="1180" y="333" class="ctype" text-anchor="end">DECIMAL(10,2) NN</text>
+<text x="956" y="350" class="tag"></text>
+<text x="988" y="350" class="col">prazo_entrega_dias</text>
+<text x="1180" y="350" class="ctype" text-anchor="end">SMALLINT NN</text>
+<rect class="tbl" x="950" y="530" width="236" height="134" rx="4"/>
+<path class="tblhead" d="M950,534 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="958" y="547" class="tblname">itens_pedido_compra</text>
+<text x="956" y="569" class="tag">PK</text>
+<text x="988" y="569" class="colpk">id_item_pedido</text>
+<text x="1180" y="569" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="586" class="tag">FK</text>
+<text x="988" y="586" class="col">id_pedido_compra</text>
+<text x="1180" y="586" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="603" class="tag">FK</text>
+<text x="988" y="603" class="col">id_produto</text>
+<text x="1180" y="603" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="620" class="tag"></text>
+<text x="988" y="620" class="col">quantidade</text>
+<text x="1180" y="620" class="ctype" text-anchor="end">INT NN</text>
+<text x="956" y="637" class="tag"></text>
+<text x="988" y="637" class="col">custo_unitario</text>
+<text x="1180" y="637" class="ctype" text-anchor="end">DECIMAL(10,2) NN</text>
+<text x="956" y="654" class="tag"></text>
+<text x="988" y="654" class="col">subtotal</text>
+<text x="1180" y="654" class="ctype" text-anchor="end">DECIMAL(12,2)</text>
+<rect class="tbl" x="1260" y="20" width="236" height="151" rx="4"/>
+<path class="tblhead" d="M1260,24 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="1268" y="37" class="tblname">promocoes</text>
+<text x="1266" y="59" class="tag">PK</text>
+<text x="1298" y="59" class="colpk">id_promocao</text>
+<text x="1490" y="59" class="ctype" text-anchor="end">INT NN</text>
+<text x="1266" y="76" class="tag"></text>
+<text x="1298" y="76" class="col">nome</text>
+<text x="1490" y="76" class="ctype" text-anchor="end">VARCHAR(80) NN</text>
+<text x="1266" y="93" class="tag"></text>
+<text x="1298" y="93" class="col">descricao</text>
+<text x="1490" y="93" class="ctype" text-anchor="end">VARCHAR(255)</text>
+<text x="1266" y="110" class="tag"></text>
+<text x="1298" y="110" class="col">percentual_desconto</text>
+<text x="1490" y="110" class="ctype" text-anchor="end">DECIMAL(5,2) NN</text>
+<text x="1266" y="127" class="tag"></text>
+<text x="1298" y="127" class="col">data_inicio</text>
+<text x="1490" y="127" class="ctype" text-anchor="end">DATE NN</text>
+<text x="1266" y="144" class="tag"></text>
+<text x="1298" y="144" class="col">data_fim</text>
+<text x="1490" y="144" class="ctype" text-anchor="end">DATE NN</text>
+<text x="1266" y="161" class="tag"></text>
+<text x="1298" y="161" class="col">ativa</text>
+<text x="1490" y="161" class="ctype" text-anchor="end">TINYINT(1) NN</text>
+<rect class="tbl" x="1260" y="220" width="236" height="202" rx="4"/>
+<path class="tblhead" d="M1260,224 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="1268" y="237" class="tblname">fornecedores</text>
+<text x="1266" y="259" class="tag">PK</text>
+<text x="1298" y="259" class="colpk">id_fornecedor</text>
+<text x="1490" y="259" class="ctype" text-anchor="end">INT NN</text>
+<text x="1266" y="276" class="tag"></text>
+<text x="1298" y="276" class="col">razao_social</text>
+<text x="1490" y="276" class="ctype" text-anchor="end">VARCHAR(150) NN</text>
+<text x="1266" y="293" class="tag"></text>
+<text x="1298" y="293" class="col">nome_fantasia</text>
+<text x="1490" y="293" class="ctype" text-anchor="end">VARCHAR(120)</text>
+<text x="1266" y="310" class="tag"></text>
+<text x="1298" y="310" class="col">cnpj</text>
+<text x="1490" y="310" class="ctype" text-anchor="end">CHAR(14) NN</text>
+<text x="1266" y="327" class="tag"></text>
+<text x="1298" y="327" class="col">email</text>
+<text x="1490" y="327" class="ctype" text-anchor="end">VARCHAR(120)</text>
+<text x="1266" y="344" class="tag"></text>
+<text x="1298" y="344" class="col">telefone</text>
+<text x="1490" y="344" class="ctype" text-anchor="end">VARCHAR(20)</text>
+<text x="1266" y="361" class="tag"></text>
+<text x="1298" y="361" class="col">endereco</text>
+<text x="1490" y="361" class="ctype" text-anchor="end">VARCHAR(150)</text>
+<text x="1266" y="378" class="tag"></text>
+<text x="1298" y="378" class="col">cidade</text>
+<text x="1490" y="378" class="ctype" text-anchor="end">VARCHAR(80)</text>
+<text x="1266" y="395" class="tag"></text>
+<text x="1298" y="395" class="col">uf</text>
+<text x="1490" y="395" class="ctype" text-anchor="end">CHAR(2)</text>
+<text x="1266" y="412" class="tag"></text>
+<text x="1298" y="412" class="col">ativo</text>
+<text x="1490" y="412" class="ctype" text-anchor="end">TINYINT(1) NN</text>
+<rect class="tbl" x="1260" y="530" width="236" height="168" rx="4"/>
+<path class="tblhead" d="M1260,534 a4,4 0 0 1 4,-4 h228 a4,4 0 0 1 4,4 v22 h-236 z"/>
+<text x="1268" y="547" class="tblname">pedidos_compra</text>
+<text x="1266" y="569" class="tag">PK</text>
+<text x="1298" y="569" class="colpk">id_pedido_compra</text>
+<text x="1490" y="569" class="ctype" text-anchor="end">INT NN</text>
+<text x="1266" y="586" class="tag">FK</text>
+<text x="1298" y="586" class="col">id_fornecedor</text>
+<text x="1490" y="586" class="ctype" text-anchor="end">INT NN</text>
+<text x="1266" y="603" class="tag">FK</text>
+<text x="1298" y="603" class="col">id_usuario</text>
+<text x="1490" y="603" class="ctype" text-anchor="end">INT NN</text>
+<text x="1266" y="620" class="tag"></text>
+<text x="1298" y="620" class="col">data_pedido</text>
+<text x="1490" y="620" class="ctype" text-anchor="end">DATETIME NN</text>
+<text x="1266" y="637" class="tag"></text>
+<text x="1298" y="637" class="col">data_recebimento</text>
+<text x="1490" y="637" class="ctype" text-anchor="end">DATETIME</text>
+<text x="1266" y="654" class="tag"></text>
+<text x="1298" y="654" class="col">status</text>
+<text x="1490" y="654" class="ctype" text-anchor="end">ENUM NN</text>
+<text x="1266" y="671" class="tag"></text>
+<text x="1298" y="671" class="col">valor_total</text>
+<text x="1490" y="671" class="ctype" text-anchor="end">DECIMAL(12,2) NN</text>
+<text x="1266" y="688" class="tag"></text>
+<text x="1298" y="688" class="col">observacao</text>
+<text x="1490" y="688" class="ctype" text-anchor="end">VARCHAR(255)</text>
+</svg>
+<p class="legenda"><b>Notação pé-de-galinha.</b> PK = chave primária · FK = chave estrangeira · NN = NOT NULL ·
+Linha tracejada = FK opcional (aceita NULL) · ⟂ = um · ⋔ = muitos · ○ = opcional. Tipos <span class="mono">INT</span>
+de identificadores são <span class="mono">UNSIGNED</span>.</p>
+</div>
+
+<section>
+<h2>4. Modelo Físico — Dicionário de dados</h2>
+<p>Gerado a partir do <code>information_schema</code> do banco <code>papelaria</code> criado pelo script
+<code>papelaria.sql</code>. Todas as tabelas usam o motor <b>InnoDB</b> (transações e chaves estrangeiras) e o conjunto de
+caracteres <b>utf8mb4</b>.</p>
+<div class='tbloc'><h3>4.1 usuarios</h3><p class='desc'>Operadores do sistema, com login, senha (hash) e perfil de acesso.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_usuario</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>nome</td><td class='mono'>VARCHAR(100)</td><td>NN</td><td></td><td class='mono'></td><td>Nome</td></tr><tr><td class='mono'>login</td><td class='mono'>VARCHAR(40)</td><td>NN</td><td>UQ</td><td class='mono'></td><td>Nome de acesso (único)</td></tr><tr><td class='mono'>senha_hash</td><td class='mono'>CHAR(64)</td><td>NN</td><td></td><td class='mono'></td><td>Hash SHA-256 da senha — SHA-256 em hexadecimal</td></tr><tr><td class='mono'>perfil</td><td class='mono'>ENUM(&#x27;ADMIN&#x27;,&#x27;GERENTE&#x27;,&#x27;VENDEDOR&#x27;,&#x27;ESTOQUISTA&#x27;)</td><td>NN</td><td></td><td class='mono'>VENDEDOR</td><td>Perfil de permissão</td></tr><tr><td class='mono'>ativo</td><td class='mono'>TINYINT(1)</td><td>NN</td><td></td><td class='mono'>1</td><td>Indica se o registro está ativo (exclusão lógica)</td></tr><tr><td class='mono'>criado_em</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP</td><td>Data/hora de criação</td></tr></table></div><p class='legenda'><code>uq_usuarios_login</code> UNIQUE (login)</p>
+<div class='tbloc'><h3>4.2 clientes</h3><p class='desc'>Clientes pessoa física ou jurídica que realizam compras.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_cliente</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>nome</td><td class='mono'>VARCHAR(120)</td><td>NN</td><td></td><td class='mono'></td><td>Nome</td></tr><tr><td class='mono'>cpf</td><td class='mono'>CHAR(11)</td><td></td><td>UQ</td><td class='mono'></td><td>CPF, somente dígitos (único) — Somente dígitos</td></tr><tr><td class='mono'>email</td><td class='mono'>VARCHAR(120)</td><td></td><td></td><td class='mono'></td><td>E-mail</td></tr><tr><td class='mono'>telefone</td><td class='mono'>VARCHAR(20)</td><td></td><td></td><td class='mono'></td><td>Telefone</td></tr><tr><td class='mono'>endereco</td><td class='mono'>VARCHAR(150)</td><td></td><td></td><td class='mono'></td><td>Endereço</td></tr><tr><td class='mono'>cidade</td><td class='mono'>VARCHAR(80)</td><td></td><td></td><td class='mono'></td><td>Cidade</td></tr><tr><td class='mono'>uf</td><td class='mono'>CHAR(2)</td><td></td><td></td><td class='mono'></td><td>Unidade federativa</td></tr><tr><td class='mono'>data_cadastro</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP</td><td>Data/hora do cadastro</td></tr><tr><td class='mono'>ativo</td><td class='mono'>TINYINT(1)</td><td>NN</td><td></td><td class='mono'>1</td><td>Indica se o registro está ativo (exclusão lógica)</td></tr></table></div><p class='legenda'><code>uq_clientes_cpf</code> UNIQUE (cpf)<br><code>ck_clientes_cpf</code> CHECK ((cpf is null) or regexp_like(cpf,_utf8mb4\\&#x27;^[0-9]{11}$\\&#x27;))</p>
+<div class='tbloc'><h3>4.3 categorias</h3><p class='desc'>Classificação dos produtos (Material Escolar, Escritório, Informática...).</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_categoria</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>nome</td><td class='mono'>VARCHAR(60)</td><td>NN</td><td>UQ</td><td class='mono'></td><td>Nome</td></tr><tr><td class='mono'>descricao</td><td class='mono'>VARCHAR(255)</td><td></td><td></td><td class='mono'></td><td>Descrição</td></tr></table></div><p class='legenda'><code>uq_categorias_nome</code> UNIQUE (nome)</p>
+<div class='tbloc'><h3>4.4 produtos</h3><p class='desc'>Catálogo de produtos comercializados.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_categoria</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK</td><td class='mono'></td><td>FK → categorias</td></tr><tr><td class='mono'>codigo_barras</td><td class='mono'>VARCHAR(20)</td><td></td><td>UQ</td><td class='mono'></td><td>Código de barras EAN (único)</td></tr><tr><td class='mono'>nome</td><td class='mono'>VARCHAR(120)</td><td>NN</td><td></td><td class='mono'></td><td>Nome</td></tr><tr><td class='mono'>descricao</td><td class='mono'>VARCHAR(255)</td><td></td><td></td><td class='mono'></td><td>Descrição</td></tr><tr><td class='mono'>unidade</td><td class='mono'>VARCHAR(5)</td><td>NN</td><td></td><td class='mono'>UN</td><td>Unidade de medida</td></tr><tr><td class='mono'>preco_custo</td><td class='mono'>DECIMAL(10,2)</td><td>NN</td><td></td><td class='mono'>0.00</td><td>Preço de custo</td></tr><tr><td class='mono'>preco_venda</td><td class='mono'>DECIMAL(10,2)</td><td>NN</td><td></td><td class='mono'></td><td>Preço de venda</td></tr><tr><td class='mono'>ativo</td><td class='mono'>TINYINT(1)</td><td>NN</td><td></td><td class='mono'>1</td><td>Indica se o registro está ativo (exclusão lógica)</td></tr></table></div><p class='legenda'><code>uq_produtos_codigo</code> UNIQUE (codigo_barras)<br><code>ck_produtos_precos</code> CHECK ((preco_custo &gt;= 0) and (preco_venda &gt;= 0))<br><code>fk_produtos_categoria</code> id_categoria → categorias(id_categoria) ON UPDATE CASCADE ON DELETE RESTRICT</p>
+<div class='tbloc'><h3>4.5 estoque</h3><p class='desc'>Saldo atual e estoque mínimo de cada produto (1:1 com produtos).</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_estoque</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK UQ</td><td class='mono'></td><td>FK → produtos</td></tr><tr><td class='mono'>quantidade</td><td class='mono'>INT</td><td>NN</td><td></td><td class='mono'>0</td><td>Quantidade</td></tr><tr><td class='mono'>estoque_minimo</td><td class='mono'>INT</td><td>NN</td><td></td><td class='mono'>5</td><td>Quantidade mínima antes de alerta</td></tr><tr><td class='mono'>localizacao</td><td class='mono'>VARCHAR(40)</td><td></td><td></td><td class='mono'></td><td>Local físico (corredor/prateleira) — Ex.: corredor/prateleira</td></tr><tr><td class='mono'>atualizado_em</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP (ON UPDATE)</td><td>Última atualização do saldo</td></tr></table></div><p class='legenda'><code>uq_estoque_produto</code> UNIQUE (id_produto)<br><code>ck_estoque_qtd</code> CHECK ((quantidade &gt;= 0) and (estoque_minimo &gt;= 0))<br><code>fk_estoque_produto</code> id_produto → produtos(id_produto) ON UPDATE CASCADE ON DELETE CASCADE</p>
+<div class='tbloc'><h3>4.6 fornecedores</h3><p class='desc'>Empresas que fornecem produtos para a papelaria.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_fornecedor</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>razao_social</td><td class='mono'>VARCHAR(150)</td><td>NN</td><td></td><td class='mono'></td><td>Razão social</td></tr><tr><td class='mono'>nome_fantasia</td><td class='mono'>VARCHAR(120)</td><td></td><td></td><td class='mono'></td><td>Nome fantasia</td></tr><tr><td class='mono'>cnpj</td><td class='mono'>CHAR(14)</td><td>NN</td><td>UQ</td><td class='mono'></td><td>CNPJ, somente dígitos (único) — Somente dígitos</td></tr><tr><td class='mono'>email</td><td class='mono'>VARCHAR(120)</td><td></td><td></td><td class='mono'></td><td>E-mail</td></tr><tr><td class='mono'>telefone</td><td class='mono'>VARCHAR(20)</td><td></td><td></td><td class='mono'></td><td>Telefone</td></tr><tr><td class='mono'>endereco</td><td class='mono'>VARCHAR(150)</td><td></td><td></td><td class='mono'></td><td>Endereço</td></tr><tr><td class='mono'>cidade</td><td class='mono'>VARCHAR(80)</td><td></td><td></td><td class='mono'></td><td>Cidade</td></tr><tr><td class='mono'>uf</td><td class='mono'>CHAR(2)</td><td></td><td></td><td class='mono'></td><td>Unidade federativa</td></tr><tr><td class='mono'>ativo</td><td class='mono'>TINYINT(1)</td><td>NN</td><td></td><td class='mono'>1</td><td>Indica se o registro está ativo (exclusão lógica)</td></tr></table></div><p class='legenda'><code>uq_fornecedores_cnpj</code> UNIQUE (cnpj)<br><code>ck_fornecedores_cnpj</code> CHECK regexp_like(cnpj,_utf8mb4\\&#x27;^[0-9]{14}$\\&#x27;)</p>
+<div class='tbloc'><h3>4.7 fornecedores_produtos</h3><p class='desc'>Associativa N:N Fornecedor ↔ Produto, com preço de compra e prazo de entrega.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_fornecedor</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK FK</td><td class='mono'></td><td>FK → fornecedores</td></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK FK</td><td class='mono'></td><td>FK → produtos</td></tr><tr><td class='mono'>preco_compra</td><td class='mono'>DECIMAL(10,2)</td><td>NN</td><td></td><td class='mono'></td><td>Preço negociado com o fornecedor</td></tr><tr><td class='mono'>prazo_entrega_dias</td><td class='mono'>SMALLINT</td><td>NN</td><td></td><td class='mono'>7</td><td>Prazo de entrega em dias</td></tr></table></div><p class='legenda'><code>ck_fp_valores</code> CHECK ((preco_compra &gt;= 0) and (prazo_entrega_dias &gt;= 0))<br><code>fk_fp_fornecedor</code> id_fornecedor → fornecedores(id_fornecedor) ON UPDATE CASCADE ON DELETE CASCADE<br><code>fk_fp_produto</code> id_produto → produtos(id_produto) ON UPDATE CASCADE ON DELETE CASCADE</p>
+<div class='tbloc'><h3>4.8 promocoes</h3><p class='desc'>Campanhas promocionais com percentual de desconto e período de vigência.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_promocao</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>nome</td><td class='mono'>VARCHAR(80)</td><td>NN</td><td></td><td class='mono'></td><td>Nome</td></tr><tr><td class='mono'>descricao</td><td class='mono'>VARCHAR(255)</td><td></td><td></td><td class='mono'></td><td>Descrição</td></tr><tr><td class='mono'>percentual_desconto</td><td class='mono'>DECIMAL(5,2)</td><td>NN</td><td></td><td class='mono'></td><td>Percentual de desconto (0–90%)</td></tr><tr><td class='mono'>data_inicio</td><td class='mono'>DATE</td><td>NN</td><td></td><td class='mono'></td><td>Início da vigência</td></tr><tr><td class='mono'>data_fim</td><td class='mono'>DATE</td><td>NN</td><td></td><td class='mono'></td><td>Fim da vigência</td></tr><tr><td class='mono'>ativa</td><td class='mono'>TINYINT(1)</td><td>NN</td><td></td><td class='mono'>1</td><td>Promoção ativa</td></tr></table></div><p class='legenda'><code>ck_promocoes_percentual</code> CHECK ((percentual_desconto &gt; 0) and (percentual_desconto &lt;= 90))<br><code>ck_promocoes_periodo</code> CHECK (data_fim &gt;= data_inicio)</p>
+<div class='tbloc'><h3>4.9 promocoes_produtos</h3><p class='desc'>Associativa N:N Promoção ↔ Produto.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_promocao</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK FK</td><td class='mono'></td><td>FK → promocoes</td></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK FK</td><td class='mono'></td><td>FK → produtos</td></tr></table></div><p class='legenda'><code>fk_pp_produto</code> id_produto → produtos(id_produto) ON UPDATE CASCADE ON DELETE CASCADE<br><code>fk_pp_promocao</code> id_promocao → promocoes(id_promocao) ON UPDATE CASCADE ON DELETE CASCADE</p>
+<div class='tbloc'><h3>4.10 vendas</h3><p class='desc'>Cabeçalho da venda: cliente, vendedor, data, valores e forma de pagamento.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_venda</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_cliente</td><td class='mono'>INT UNSIGNED</td><td></td><td>FK</td><td class='mono'></td><td>FK → clientes (opcional)</td></tr><tr><td class='mono'>id_usuario</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK</td><td class='mono'></td><td>FK → usuarios</td></tr><tr><td class='mono'>data_hora</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP</td><td>Data/hora do registro</td></tr><tr><td class='mono'>subtotal</td><td class='mono'>DECIMAL(12,2)</td><td>NN</td><td></td><td class='mono'>0.00</td><td>Subtotal</td></tr><tr><td class='mono'>desconto</td><td class='mono'>DECIMAL(12,2)</td><td>NN</td><td></td><td class='mono'>0.00</td><td>Valor de desconto</td></tr><tr><td class='mono'>valor_total</td><td class='mono'>DECIMAL(12,2)</td><td>NN</td><td></td><td class='mono'>0.00</td><td>Valor total</td></tr><tr><td class='mono'>forma_pagamento</td><td class='mono'>ENUM(&#x27;DINHEIRO&#x27;,&#x27;DEBITO&#x27;,&#x27;CREDITO&#x27;,&#x27;PIX&#x27;)</td><td>NN</td><td></td><td class='mono'></td><td>Forma de pagamento</td></tr><tr><td class='mono'>status</td><td class='mono'>ENUM(&#x27;CONCLUIDA&#x27;,&#x27;CANCELADA&#x27;)</td><td>NN</td><td></td><td class='mono'>CONCLUIDA</td><td>Situação</td></tr></table></div><p class='legenda'><code>ck_vendas_valores</code> CHECK ((subtotal &gt;= 0) and (desconto &gt;= 0) and (valor_total &gt;= 0))<br><code>fk_vendas_cliente</code> id_cliente → clientes(id_cliente) ON UPDATE CASCADE ON DELETE SET NULL<br><code>fk_vendas_usuario</code> id_usuario → usuarios(id_usuario) ON UPDATE CASCADE ON DELETE RESTRICT</p>
+<div class='tbloc'><h3>4.11 itens_venda</h3><p class='desc'>Associativa N:N Venda ↔ Produto (itens vendidos).</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_item_venda</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_venda</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK UQ</td><td class='mono'></td><td>FK → vendas</td></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK UQ</td><td class='mono'></td><td>FK → produtos</td></tr><tr><td class='mono'>quantidade</td><td class='mono'>INT</td><td>NN</td><td></td><td class='mono'></td><td>Quantidade</td></tr><tr><td class='mono'>preco_unitario</td><td class='mono'>DECIMAL(10,2)</td><td>NN</td><td></td><td class='mono'></td><td>Preço unitário praticado na venda — Preço praticado no momento da venda</td></tr><tr><td class='mono'>desconto</td><td class='mono'>DECIMAL(10,2)</td><td>NN</td><td></td><td class='mono'>0.00</td><td>Valor de desconto</td></tr><tr><td class='mono'>subtotal</td><td class='mono'>DECIMAL(12,2)</td><td></td><td></td><td class='mono'>= ((quantidade * preco_unitario) - desconto)</td><td>Subtotal (coluna calculada)</td></tr></table></div><p class='legenda'><code>uq_itens_venda</code> UNIQUE (id_venda,id_produto)<br><code>ck_iv_valores</code> CHECK ((quantidade &gt; 0) and (preco_unitario &gt;= 0) and (desconto &gt;= 0))<br><code>fk_iv_produto</code> id_produto → produtos(id_produto) ON UPDATE CASCADE ON DELETE RESTRICT<br><code>fk_iv_venda</code> id_venda → vendas(id_venda) ON UPDATE CASCADE ON DELETE CASCADE</p>
+<div class='tbloc'><h3>4.12 pedidos_compra</h3><p class='desc'>Pedidos de compra emitidos aos fornecedores para reposição.</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_pedido_compra</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_fornecedor</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK</td><td class='mono'></td><td>FK → fornecedores</td></tr><tr><td class='mono'>id_usuario</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK</td><td class='mono'></td><td>FK → usuarios</td></tr><tr><td class='mono'>data_pedido</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP</td><td>Data do pedido</td></tr><tr><td class='mono'>data_recebimento</td><td class='mono'>DATETIME</td><td></td><td></td><td class='mono'></td><td>Data de recebimento da mercadoria</td></tr><tr><td class='mono'>status</td><td class='mono'>ENUM(&#x27;ABERTO&#x27;,&#x27;RECEBIDO&#x27;,&#x27;CANCELADO&#x27;)</td><td>NN</td><td></td><td class='mono'>ABERTO</td><td>Situação</td></tr><tr><td class='mono'>valor_total</td><td class='mono'>DECIMAL(12,2)</td><td>NN</td><td></td><td class='mono'>0.00</td><td>Valor total</td></tr><tr><td class='mono'>observacao</td><td class='mono'>VARCHAR(255)</td><td></td><td></td><td class='mono'></td><td>Observação</td></tr></table></div><p class='legenda'><code>ck_pc_valor</code> CHECK (valor_total &gt;= 0)<br><code>fk_pc_fornecedor</code> id_fornecedor → fornecedores(id_fornecedor) ON UPDATE CASCADE ON DELETE RESTRICT<br><code>fk_pc_usuario</code> id_usuario → usuarios(id_usuario) ON UPDATE CASCADE ON DELETE RESTRICT</p>
+<div class='tbloc'><h3>4.13 itens_pedido_compra</h3><p class='desc'>Associativa N:N Pedido de Compra ↔ Produto (itens comprados).</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_item_pedido</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_pedido_compra</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK UQ</td><td class='mono'></td><td>FK → pedidos_compra</td></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK UQ</td><td class='mono'></td><td>FK → produtos</td></tr><tr><td class='mono'>quantidade</td><td class='mono'>INT</td><td>NN</td><td></td><td class='mono'></td><td>Quantidade</td></tr><tr><td class='mono'>custo_unitario</td><td class='mono'>DECIMAL(10,2)</td><td>NN</td><td></td><td class='mono'></td><td>Custo unitário da compra</td></tr><tr><td class='mono'>subtotal</td><td class='mono'>DECIMAL(12,2)</td><td></td><td></td><td class='mono'>= (quantidade * custo_unitario)</td><td>Subtotal (coluna calculada)</td></tr></table></div><p class='legenda'><code>uq_itens_pedido</code> UNIQUE (id_pedido_compra,id_produto)<br><code>ck_ipc_valores</code> CHECK ((quantidade &gt; 0) and (custo_unitario &gt;= 0))<br><code>fk_ipc_pedido</code> id_pedido_compra → pedidos_compra(id_pedido_compra) ON UPDATE CASCADE ON DELETE CASCADE<br><code>fk_ipc_produto</code> id_produto → produtos(id_produto) ON UPDATE CASCADE ON DELETE RESTRICT</p>
+<div class='tbloc'><h3>4.14 movimentacoes_estoque</h3><p class='desc'>Histórico de entradas e saídas de estoque, com origem (venda, compra, ajuste...).</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_movimentacao</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_produto</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK</td><td class='mono'></td><td>FK → produtos</td></tr><tr><td class='mono'>id_usuario</td><td class='mono'>INT UNSIGNED</td><td>NN</td><td>FK</td><td class='mono'></td><td>FK → usuarios</td></tr><tr><td class='mono'>tipo</td><td class='mono'>ENUM(&#x27;ENTRADA&#x27;,&#x27;SAIDA&#x27;)</td><td>NN</td><td></td><td class='mono'></td><td>ENTRADA ou SAÍDA</td></tr><tr><td class='mono'>quantidade</td><td class='mono'>INT</td><td>NN</td><td></td><td class='mono'></td><td>Quantidade</td></tr><tr><td class='mono'>motivo</td><td class='mono'>ENUM(&#x27;COMPRA&#x27;,&#x27;VENDA&#x27;,&#x27;AJUSTE&#x27;,&#x27;DEVOLUCAO&#x27;,&#x27;PERDA&#x27;)</td><td>NN</td><td></td><td class='mono'></td><td>Origem da movimentação</td></tr><tr><td class='mono'>id_venda</td><td class='mono'>INT UNSIGNED</td><td></td><td>FK</td><td class='mono'></td><td>FK → vendas (opcional)</td></tr><tr><td class='mono'>id_pedido_compra</td><td class='mono'>INT UNSIGNED</td><td></td><td>FK</td><td class='mono'></td><td>FK → pedidos_compra (opcional)</td></tr><tr><td class='mono'>observacao</td><td class='mono'>VARCHAR(255)</td><td></td><td></td><td class='mono'></td><td>Observação</td></tr><tr><td class='mono'>data_hora</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP</td><td>Data/hora do registro</td></tr></table></div><p class='legenda'><code>ck_mov_qtd</code> CHECK (quantidade &gt; 0)<br><code>fk_mov_pedido</code> id_pedido_compra → pedidos_compra(id_pedido_compra) ON UPDATE CASCADE ON DELETE SET NULL<br><code>fk_mov_produto</code> id_produto → produtos(id_produto) ON UPDATE CASCADE ON DELETE RESTRICT<br><code>fk_mov_usuario</code> id_usuario → usuarios(id_usuario) ON UPDATE CASCADE ON DELETE RESTRICT<br><code>fk_mov_venda</code> id_venda → vendas(id_venda) ON UPDATE CASCADE ON DELETE SET NULL</p>
+<div class='tbloc'><h3>4.15 auditoria</h3><p class='desc'>Registro das operações realizadas pelos usuários (diferencial).</p><table class='dd'><tr><th style='width:20%'>Coluna</th><th style='width:22%'>Tipo</th><th style='width:5%'>Nulo</th><th style='width:9%'>Chave</th><th style='width:17%'>Padrão</th><th>Descrição</th></tr><tr><td class='mono'>id_auditoria</td><td class='mono'>BIGINT UNSIGNED</td><td>NN</td><td>PK</td><td class='mono'>AUTO_INCREMENT</td><td>Identificador (chave primária)</td></tr><tr><td class='mono'>id_usuario</td><td class='mono'>INT UNSIGNED</td><td></td><td>FK</td><td class='mono'></td><td>FK → usuarios (opcional)</td></tr><tr><td class='mono'>tabela</td><td class='mono'>VARCHAR(40)</td><td>NN</td><td></td><td class='mono'></td><td>Tabela afetada</td></tr><tr><td class='mono'>operacao</td><td class='mono'>ENUM(&#x27;INSERT&#x27;,&#x27;UPDATE&#x27;,&#x27;DELETE&#x27;,&#x27;LOGIN&#x27;)</td><td>NN</td><td></td><td class='mono'></td><td>Operação executada</td></tr><tr><td class='mono'>id_registro</td><td class='mono'>INT UNSIGNED</td><td></td><td></td><td class='mono'></td><td>Id do registro afetado</td></tr><tr><td class='mono'>detalhes</td><td class='mono'>VARCHAR(500)</td><td></td><td></td><td class='mono'></td><td>Detalhes da operação</td></tr><tr><td class='mono'>data_hora</td><td class='mono'>DATETIME</td><td>NN</td><td></td><td class='mono'>CURRENT_TIMESTAMP</td><td>Data/hora do registro</td></tr></table></div><p class='legenda'><code>fk_auditoria_usuario</code> id_usuario → usuarios(id_usuario) ON UPDATE CASCADE ON DELETE SET NULL</p>
+</section>
+
+<section>
+<h2>5. Relacionamentos N:N</h2>
+<p>O enunciado exige pelo menos três relacionamentos muitos-para-muitos. O modelo possui quatro. Cada um foi
+implementado com uma <b>tabela associativa</b> que recebe as chaves das duas entidades e guarda os atributos
+do próprio relacionamento.</p>
+<table class="dd">
+<tr><th>Relacionamento</th><th>Tabela associativa</th><th>Chave</th><th>Atributos do relacionamento</th></tr>
+<tr><td>Venda ↔ Produto</td><td class="mono">itens_venda</td><td>PK própria + UNIQUE(id_venda, id_produto)</td><td>quantidade, preco_unitario, desconto, subtotal (calculado)</td></tr>
+<tr><td>Pedido de Compra ↔ Produto</td><td class="mono">itens_pedido_compra</td><td>PK própria + UNIQUE(id_pedido_compra, id_produto)</td><td>quantidade, custo_unitario, subtotal (calculado)</td></tr>
+<tr><td>Fornecedor ↔ Produto</td><td class="mono">fornecedores_produtos</td><td>PK composta (id_fornecedor, id_produto)</td><td>preco_compra, prazo_entrega_dias</td></tr>
+<tr><td>Promoção ↔ Produto</td><td class="mono">promocoes_produtos</td><td>PK composta (id_promocao, id_produto)</td><td>—</td></tr>
+</table>
+<p>Nas tabelas de itens foi usada uma chave primária substituta (<i>surrogate</i>) para simplificar o mapeamento das
+classes Model/DAO em C#. A restrição <code>UNIQUE</code> sobre o par de chaves estrangeiras impede que o mesmo produto
+apareça duas vezes na mesma venda ou no mesmo pedido.</p>
+
+<h2 style="margin-top:22px">6. Decisões de modelagem</h2>
+<h3>6.1 Normalização</h3>
+<ul>
+  <li><b>1FN:</b> todos os atributos são atômicos. Não há listas nem grupos repetidos: os itens de venda e de pedido
+      ficam em tabelas próprias.</li>
+  <li><b>2FN:</b> nas tabelas com chave composta (<code>fornecedores_produtos</code>, <code>promocoes_produtos</code>),
+      os atributos não-chave dependem da chave inteira. Por exemplo, o preço de compra depende do par fornecedor+produto.</li>
+  <li><b>3FN:</b> não há dependências transitivas. A categoria é uma entidade separada referenciada por FK, e os dados do
+      cliente e do vendedor não são repetidos na venda.</li>
+  <li><b>Desnormalizações conscientes:</b> <code>itens_venda.preco_unitario</code> guarda o preço praticado no momento da
+      venda (dado histórico, que não deve mudar se o preço do produto mudar). <code>vendas.valor_total</code> e
+      <code>estoque.quantidade</code> são mantidos por desempenho em consultas e relatórios, e o histórico completo fica em
+      <code>movimentacoes_estoque</code>.</li>
+</ul>
+<h3>6.2 Estoque</h3>
+<p>O saldo atual fica em <code>estoque</code> (1:1 com <code>produtos</code>), separado do cadastro, com
+<code>estoque_minimo</code> para o alerta de estoque baixo (<code>vw_estoque_baixo</code>). Toda alteração de saldo gera um
+registro em <code>movimentacoes_estoque</code> (ENTRADA/SAÍDA, motivo, usuário e a venda ou o pedido de origem), o que
+permite rastrear e auditar o estoque. O <code>CHECK (quantidade &gt;= 0)</code> impede saldo negativo.</p>
+<h3>6.3 Transações</h3>
+<p>O registro de venda é executado em uma única transação (<code>BEGIN … COMMIT</code>, com <code>ROLLBACK</code> em
+caso de erro), que faz quatro coisas:</p>
+<ol>
+  <li>insere a venda;</li>
+  <li>insere os itens;</li>
+  <li>dá baixa no estoque;</li>
+  <li>registra as movimentações.</li>
+</ol>
+<p>Se o estoque for insuficiente, a restrição <code>CHECK</code> faz a operação falhar e nada é gravado. O recebimento de
+pedidos de compra funciona da mesma forma.</p>
+<h3>6.4 Integridade referencial</h3>
+<ul>
+  <li><code>ON DELETE RESTRICT</code> para entidades com histórico (produto vendido, usuário com vendas, fornecedor com
+      pedidos). Esses registros são inativados pelo campo <code>ativo</code> (exclusão lógica).</li>
+  <li><code>ON DELETE CASCADE</code> para dependentes sem sentido isolado: os itens de uma venda ou pedido, o estoque do
+      produto e as associações N:N.</li>
+  <li><code>ON DELETE SET NULL</code> para referências opcionais (cliente da venda, origem da movimentação, usuário da
+      auditoria).</li>
+</ul>
+<h3>6.5 Segurança e outras decisões</h3>
+<ul>
+  <li>Senhas armazenadas como <i>hash</i> SHA-256 (<code>CHAR(64)</code>), nunca em texto puro. O acesso é controlado pelo
+      <code>perfil</code> (ADMIN, GERENTE, VENDEDOR, ESTOQUISTA).</li>
+  <li>Valores monetários em <code>DECIMAL</code>, nunca <code>FLOAT</code>, para evitar erros de arredondamento.</li>
+  <li>CPF e CNPJ guardados só com dígitos e validados por <code>CHECK</code> com expressão regular.</li>
+  <li>Os subtotais dos itens são colunas geradas (<code>GENERATED … STORED</code>), calculadas pelo próprio banco.</li>
+  <li>Índices em colunas de pesquisa frequente (<code>nome</code> de clientes e produtos, datas de vendas e movimentações).</li>
+  <li>Os nomes seguem um padrão: tabelas no plural em <i>snake_case</i>, PK <code>id_&lt;entidade&gt;</code> e restrições com
+      prefixos <code>pk_</code>, <code>fk_</code>, <code>uq_</code>, <code>ck_</code> e <code>ix_</code>.</li>
+</ul>
+
+<h2 style="margin-top:22px">7. Criação do banco</h2>
+<pre>mysql -u root -p &lt; banco/papelaria.sql</pre>
+<p>O script recria o banco <code>papelaria</code> do zero. Ele cria as tabelas, restrições, índices e <i>views</i> e insere a massa de
+teste. Usuários de demonstração: <code>admin</code>, <code>maria</code>, <code>joao</code> e <code>carla</code> (senhas no
+cabeçalho da seção de dados do script).</p>
+</section>
+</body></html>

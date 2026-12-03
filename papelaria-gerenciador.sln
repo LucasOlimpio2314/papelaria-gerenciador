@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36301.6 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "papelaria-gerenciador", "papelaria-gerenciador\papelaria-gerenciador.csproj", "{5F30F96E-5D88-4F70-838C-9DCB5F6C226D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5F30F96E-5D88-4F70-838C-9DCB5F6C226D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5F30F96E-5D88-4F70-838C-9DCB5F6C226D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5F30F96E-5D88-4F70-838C-9DCB5F6C226D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5F30F96E-5D88-4F70-838C-9DCB5F6C226D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {57F8C8C8-0658-45F2-8265-28C781E5617D}
+	EndGlobalSection
+EndGlobal

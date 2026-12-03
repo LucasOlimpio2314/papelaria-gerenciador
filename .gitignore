@@ -1,0 +1,15 @@
+# Build / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Configuração local com senha do banco (use conexao.exemplo.ini como modelo)
+conexao.ini
+
+# Logs
+*.log
+
+# Python
+__pycache__/

@@ -1,0 +1,177 @@
+# Sistema Gerenciador de Papelaria
+
+Sistema desktop para o dia a dia de uma papelaria: vendas no balcão, controle de estoque, cadastros e relatórios.
+Desenvolvido em **C# Windows Forms (.NET 8)** com banco **MySQL 8** como Atividade Final da disciplina
+**Programação Visual — UNINOVE**.
+
+## Integrantes
+
+| Nome | RA |
+|------|----|
+| _[Nome completo]_ | _[RA]_ |
+| _[Nome completo]_ | _[RA]_ |
+| _[Nome completo]_ | _[RA]_ |
+
+## Funcionalidades
+
+- **Login** com senha criptografada (SHA-256) e perfis de acesso: Administrador, Gerente, Vendedor e Estoquista.
+- **Início (dashboard)**: vendas do dia e do mês, produtos que precisam de reposição, últimas vendas e atalhos para as tarefas mais comuns.
+- **Nova venda**:
+  - busca por nome ou código de barras, ignorando acentos;
+  - `3*caneta` lança 3 unidades de uma vez;
+  - promoções aplicadas automaticamente;
+  - total e troco calculados na hora;
+  - baixa automática do estoque em transação.
+- **Histórico de vendas** com filtros por período, situação e pesquisa. O cancelamento exige um motivo e devolve os produtos ao estoque.
+- **Relatório de vendas**:
+  - indicadores do período;
+  - detalhamento por produto, vendedor, forma de pagamento e dia;
+  - exportação para Excel (CSV).
+- **Estoque**:
+  - consulta com destaque para o que precisa repor;
+  - entrada e saída manual (chegada de mercadoria, perdas, ajustes), com prévia do saldo;
+  - histórico de movimentações.
+- **Cadastros (CRUD)** de clientes, produtos, categorias, fornecedores (com os produtos que cada um fornece) e usuários.
+- **Auditoria** de cada operação (quem fez, o quê e quando).
+- **Versionamento automático do banco**: ao abrir, o sistema cria ou atualiza o banco sozinho até a versão atual.
+
+### Pensado para não precisar de treinamento
+
+- Todas as telas de cadastro funcionam igual: lista à esquerda, formulário à direita, Salvar e Cancelar sempre no mesmo lugar.
+- Cada tela explica no topo o que fazer. Os avisos de erro levam o cursor direto ao campo com problema.
+- Atalhos de teclado:
+
+  | Tecla | Ação |
+  |-------|------|
+  | `F2` | Nova venda (de qualquer tela) |
+  | `F10` | Finalizar venda |
+  | `Enter` | Próximo campo |
+  | `Ctrl+S` | Salvar |
+  | `Ctrl+N` | Novo |
+  | `Ctrl+F` | Pesquisar |
+  | `Esc` | Cancelar |
+
+## Tecnologias
+
+- C# / .NET 8 — Windows Forms
+- MySQL 8.4 (pacote `MySql.Data`)
+- Arquitetura em camadas: **Models**, **DAO** (acesso a dados) e **Formularios** (telas), mais **Dados** (conexão, sessão, validação) e **Versionamento**
+
+## Estrutura do repositório
+
+```
+papelaria-gerenciador.sln
+banco/
+  papelaria.sql            script completo: 17 tabelas, views e dados de demonstração
+  configurar-mysql.ps1     configura o MySQL 8.4 como serviço do Windows
+docs/
+  Modelagem_Papelaria.pdf  MER + modelo físico (entrega)
+  gerar_pdf.py             gera o PDF da modelagem
+papelaria-gerenciador/
+  Models/  DAO/  Dados/  Formularios/  Versionamento/
+  conexao.exemplo.ini      modelo do arquivo de conexão
+```
+
+## Banco de dados
+
+O banco tem 17 tabelas:
+
+- **Cadastros**: usuários, clientes, categorias, fornecedores e produtos.
+- **Estoque**: estoque, movimentações de estoque, pedidos de compra e itens dos pedidos.
+- **Vendas**: vendas, itens da venda, promoções e produtos em promoção.
+- **Controle**: fornecedores × produtos, auditoria e controle de versão.
+
+Os relacionamentos **N:N** são resolvidos por tabelas associativas:
+
+| Relacionamento | Tabela associativa |
+|---|---|
+| Vendas × Produtos | `itens_venda` |
+| Fornecedores × Produtos | `fornecedores_produtos` |
+| Promoções × Produtos | `promocoes_produtos` |
+| Pedidos de compra × Produtos | `itens_pedido_compra` |
+
+O MER e o modelo físico estão em [`docs/Modelagem_Papelaria.pdf`](docs/Modelagem_Papelaria.pdf).
+
+## Como executar
+
+### 1. Pré-requisitos
+
+- Windows 10 ou 11
+- [.NET 8 SDK](https://dotnet.microsoft.com/download) ou Visual Studio 2022 com a carga "Desenvolvimento para desktop com .NET"
+- [MySQL Server 8](https://dev.mysql.com/downloads/mysql/) rodando em `localhost:3306`
+
+### 2. Configurar a conexão
+
+Copie `papelaria-gerenciador/conexao.exemplo.ini` para `papelaria-gerenciador/conexao.ini` e coloque a senha do seu MySQL:
+
+```ini
+[MySQL]
+Servidor=localhost
+Porta=3306
+Banco=papelaria
+Usuario=root
+Senha=SUA_SENHA
+```
+
+> O `conexao.ini` está no `.gitignore` e não é enviado ao GitHub.
+
+### 3. Criar o banco
+
+Há duas opções:
+
+- **Automática (banco vazio)**: abra o sistema. Ele cria o banco, as tabelas, as views e o usuário administrador sozinho.
+- **Com dados de demonstração**: rode o script completo antes de abrir o sistema.
+
+  ```powershell
+  mysql -u root -p < banco/papelaria.sql
+  ```
+
+  > O script apaga e recria o banco `papelaria`.
+
+### 4. Rodar
+
+```powershell
+dotnet run --project papelaria-gerenciador
+```
+
+Ou abra `papelaria-gerenciador.sln` no Visual Studio e pressione `F5`.
+
+### Usuários para teste
+
+| Login | Senha | Perfil | Disponível em |
+|-------|-------|--------|---------------|
+| `admin` | `admin123` | Administrador | sempre |
+| `maria` | `maria123` | Gerente | só com o script de demonstração |
+| `joao` | `joao123` | Vendedor | só com o script de demonstração |
+| `carla` | `carla123` | Estoquista | só com o script de demonstração |
+
+Troque a senha do `admin` depois do primeiro acesso, em **Cadastros → Usuários**.
+
+## Versionamento do banco
+
+A classe [`VersaoSistema`](papelaria-gerenciador/Versionamento/VersaoSistema.cs) guarda a versão do sistema em três constantes:
+
+| Constante | Quando muda | Exemplo |
+|-----------|-------------|---------|
+| `MAIOR` | mudança grande, que quebra compatibilidade | 1.x.x → 2.0.0 |
+| `MENOR` | funcionalidade nova | 1.0.x → 1.1.0 |
+| `CORRECAO` | ajuste ou correção | 1.0.0 → 1.0.1 |
+
+Cada versão tem um método próprio, por exemplo `Versao_1_0_2()`. O banco guarda a última versão aplicada na tabela
+`versao_sistema`. Ao abrir, o sistema executa em ordem, cada uma em transação, as versões que faltam. Cada execução
+fica registrada em `versao_sistema_historico`. A versão atual aparece na tela de login.
+
+Para criar uma versão nova:
+
+1. Escreva o método `Versao_X_Y_Z()` com a mudança no banco.
+2. Registre o método na lista de versões.
+3. Suba as constantes `MAIOR`, `MENOR` e `CORRECAO`.
+
+## Requisitos técnicos atendidos
+
+- **Banco de dados**: 17 tabelas, 4 relacionamentos N:N, chaves estrangeiras, restrições `CHECK`, índices e views.
+- **Segurança**: SQL sempre parametrizado (`@parametros`), sem concatenar valores digitados.
+- **Transações**: venda, cancelamento e movimentação de estoque são gravados por completo ou desfeitos por completo.
+- **Erros e validações**: tratamento de exceções com mensagens amigáveis; validação de CPF, CNPJ, e-mail e campos obrigatórios.
+- **Consultas e relatórios**: buscas com filtros, consulta de estoque baixo, histórico de vendas, relatório e dashboard.
+- **Dados de teste**: massa de dados de demonstração em `banco/papelaria.sql`.
