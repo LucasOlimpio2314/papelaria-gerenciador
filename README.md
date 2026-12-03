@@ -74,6 +74,37 @@ O projeto aplica os conteúdos da disciplina:
   | `Ctrl+F` | Pesquisar |
   | `Esc` | Cancelar |
 
+## Telas do sistema
+
+Capturas feitas com os dados de demonstração de `banco/papelaria.sql`.
+
+### Login
+![Tela de login](docs/telas/01-login.png)
+
+### Início (dashboard)
+![Início com indicadores, estoque baixo e últimas vendas](docs/telas/02-inicio.png)
+
+### Nova venda
+![Nova venda com itens no carrinho, promoção aplicada e total](docs/telas/03-nova-venda.png)
+
+### Histórico de vendas
+![Histórico de vendas com filtros e itens da venda selecionada](docs/telas/04-historico.png)
+
+### Relatório de vendas
+![Relatório de vendas com indicadores do período](docs/telas/05-relatorio.png)
+
+### Consulta de estoque
+![Consulta de estoque com destaque para o que precisa repor](docs/telas/06-estoque.png)
+
+### Entrada e saída de estoque
+![Movimentações de estoque e registro com prévia do saldo](docs/telas/07-entrada-saida.png)
+
+### Cadastro de produtos
+![Lista e formulário de produtos](docs/telas/08-produtos.png)
+
+### Cadastro de clientes
+![Lista e formulário de clientes](docs/telas/09-clientes.png)
+
 ## Tecnologias
 
 - C# / .NET 8 — Windows Forms
@@ -90,6 +121,7 @@ banco/
 docs/
   Modelagem_Papelaria.pdf  MER + modelo físico (entrega)
   gerar_pdf.py             gera o PDF da modelagem
+  telas/                   capturas de tela usadas neste README
 papelaria-gerenciador/
   Models/  DAO/  Dados/  Formularios/  Versionamento/
   conexao.exemplo.ini      modelo do arquivo de conexão
