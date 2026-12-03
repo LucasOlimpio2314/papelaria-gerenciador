@@ -26,8 +26,8 @@ namespace papelaria_gerenciador.Versionamento
     {
         // ======================= VERSÃO DO SISTEMA =======================
         public const int MAIOR = 1;
-        public const int MENOR = 0;
-        public const int CORRECAO = 2;
+        public const int MENOR = 1;
+        public const int CORRECAO = 0;
         // =================================================================
 
         /// <summary>Todas as versões, em ordem crescente.</summary>
@@ -36,6 +36,7 @@ namespace papelaria_gerenciador.Versionamento
             V(1, 0, 0, "Estrutura inicial: 15 tabelas, chaves primárias, estrangeiras e restrições", Versao_1_0_0),
             V(1, 0, 1, "Views de consulta: estoque baixo, histórico de vendas e vendas por produto", Versao_1_0_1),
             V(1, 0, 2, "Usuário administrador padrão (admin)", Versao_1_0_2),
+            V(1, 1, 0, "Combos e kits: tabelas combos, combos_produtos e vendas_combos", Versao_1_1_0),
         };
 
         // -----------------------------------------------------------------
@@ -352,6 +353,60 @@ namespace papelaria_gerenciador.Versionamento
                     INSERT INTO usuarios (nome, login, senha_hash, perfil)
                     VALUES ('Administrador do Sistema', 'admin', SHA2('admin123', 256), 'ADMIN')
                     """);
+        }
+
+        // -----------------------------------------------------------------
+        // 1.1.0 - 02/12/2026 - Combos e kits
+        //   combos          → o combo/kit em si (nome e preço especial)
+        //   combos_produtos → N:N combo × produto: quais produtos e quantos de cada formam o combo
+        //   vendas_combos   → N:N venda × combo: quais combos saíram em cada venda e por quanto
+        //   Ao vender um combo, os produtos dele entram em itens_venda (baixa normal no estoque)
+        //   com o desconto que leva o total ao preço do combo.
+        // -----------------------------------------------------------------
+        private void Versao_1_1_0()
+        {
+            Sql("""
+                CREATE TABLE IF NOT EXISTS combos (
+                  id_combo   INT UNSIGNED AUTO_INCREMENT,
+                  nome       VARCHAR(80)   NOT NULL,
+                  descricao  VARCHAR(255)  NULL,
+                  preco      DECIMAL(10,2) NOT NULL COMMENT 'Preço do combo inteiro',
+                  ativo      BOOLEAN       NOT NULL DEFAULT TRUE,
+                  criado_em  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  CONSTRAINT pk_combos PRIMARY KEY (id_combo),
+                  CONSTRAINT uq_combos_nome UNIQUE (nome),
+                  CONSTRAINT ck_combos_preco CHECK (preco > 0)
+                ) ENGINE=InnoDB
+                """);
+
+            Sql("""
+                CREATE TABLE IF NOT EXISTS combos_produtos (
+                  id_combo   INT UNSIGNED NOT NULL,
+                  id_produto INT UNSIGNED NOT NULL,
+                  quantidade INT          NOT NULL DEFAULT 1,
+                  CONSTRAINT pk_combos_produtos PRIMARY KEY (id_combo, id_produto),
+                  CONSTRAINT fk_cp_combo FOREIGN KEY (id_combo)
+                    REFERENCES combos (id_combo) ON UPDATE CASCADE ON DELETE CASCADE,
+                  CONSTRAINT fk_cp_produto FOREIGN KEY (id_produto)
+                    REFERENCES produtos (id_produto) ON UPDATE CASCADE ON DELETE RESTRICT,
+                  CONSTRAINT ck_cp_quantidade CHECK (quantidade > 0)
+                ) ENGINE=InnoDB
+                """);
+
+            Sql("""
+                CREATE TABLE IF NOT EXISTS vendas_combos (
+                  id_venda       INT UNSIGNED  NOT NULL,
+                  id_combo       INT UNSIGNED  NOT NULL,
+                  quantidade     INT           NOT NULL,
+                  preco_unitario DECIMAL(10,2) NOT NULL COMMENT 'Preço do combo no momento da venda',
+                  CONSTRAINT pk_vendas_combos PRIMARY KEY (id_venda, id_combo),
+                  CONSTRAINT fk_vc_venda FOREIGN KEY (id_venda)
+                    REFERENCES vendas (id_venda) ON UPDATE CASCADE ON DELETE CASCADE,
+                  CONSTRAINT fk_vc_combo FOREIGN KEY (id_combo)
+                    REFERENCES combos (id_combo) ON UPDATE CASCADE ON DELETE RESTRICT,
+                  CONSTRAINT ck_vc_valores CHECK (quantidade > 0 AND preco_unitario >= 0)
+                ) ENGINE=InnoDB
+                """);
         }
     }
 }

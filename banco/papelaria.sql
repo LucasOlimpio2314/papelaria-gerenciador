@@ -284,7 +284,55 @@ CREATE TABLE auditoria (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 16-17. CONTROLE DE VERSÃO DO BANCO (usado pelo VersaoSistema do sistema)
+-- 16. COMBOS  (combos e kits vendidos por um preço especial - diferencial)
+-- ---------------------------------------------------------------------
+CREATE TABLE combos (
+  id_combo   INT UNSIGNED AUTO_INCREMENT,
+  nome       VARCHAR(80)   NOT NULL,
+  descricao  VARCHAR(255)  NULL,
+  preco      DECIMAL(10,2) NOT NULL COMMENT 'Preço do combo inteiro',
+  ativo      BOOLEAN       NOT NULL DEFAULT TRUE,
+  criado_em  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT pk_combos PRIMARY KEY (id_combo),
+  CONSTRAINT uq_combos_nome UNIQUE (nome),
+  CONSTRAINT ck_combos_preco CHECK (preco > 0)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 17. COMBOS_PRODUTOS  (N:N  Combo <-> Produto) - o que vem no combo
+-- ---------------------------------------------------------------------
+CREATE TABLE combos_produtos (
+  id_combo   INT UNSIGNED NOT NULL,
+  id_produto INT UNSIGNED NOT NULL,
+  quantidade INT          NOT NULL DEFAULT 1,
+  CONSTRAINT pk_combos_produtos PRIMARY KEY (id_combo, id_produto),
+  CONSTRAINT fk_cp_combo FOREIGN KEY (id_combo)
+    REFERENCES combos (id_combo) ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_cp_produto FOREIGN KEY (id_produto)
+    REFERENCES produtos (id_produto) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_cp_quantidade CHECK (quantidade > 0)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 18. VENDAS_COMBOS  (N:N  Venda <-> Combo) - combos vendidos em cada venda
+--   Os produtos do combo também entram em ITENS_VENDA (baixa no estoque),
+--   com o desconto que leva o total ao preço do combo.
+-- ---------------------------------------------------------------------
+CREATE TABLE vendas_combos (
+  id_venda       INT UNSIGNED  NOT NULL,
+  id_combo       INT UNSIGNED  NOT NULL,
+  quantidade     INT           NOT NULL,
+  preco_unitario DECIMAL(10,2) NOT NULL COMMENT 'Preço do combo no momento da venda',
+  CONSTRAINT pk_vendas_combos PRIMARY KEY (id_venda, id_combo),
+  CONSTRAINT fk_vc_venda FOREIGN KEY (id_venda)
+    REFERENCES vendas (id_venda) ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_vc_combo FOREIGN KEY (id_combo)
+    REFERENCES combos (id_combo) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_vc_valores CHECK (quantidade > 0 AND preco_unitario >= 0)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 19-20. CONTROLE DE VERSÃO DO BANCO (usado pelo VersaoSistema do sistema)
 --   Ao abrir, o sistema compara a versão gravada aqui com a das constantes
 --   MAIOR.MENOR.CORRECAO e executa, em ordem, as versões que faltam.
 -- ---------------------------------------------------------------------
@@ -309,10 +357,10 @@ CREATE TABLE versao_sistema_historico (
   CONSTRAINT pk_versao_historico PRIMARY KEY (id_historico)
 ) ENGINE=InnoDB COMMENT='Log de cada versão executada';
 
--- Este script já entrega o banco na versão 1.0.2 (estrutura + views + admin)
-INSERT INTO versao_sistema (id, maior, menor, correcao) VALUES (1, 1, 0, 2);
+-- Este script já entrega o banco na versão 1.1.0 (estrutura + views + admin + combos)
+INSERT INTO versao_sistema (id, maior, menor, correcao) VALUES (1, 1, 1, 0);
 INSERT INTO versao_sistema_historico (versao, descricao, sucesso, tempo_ms) VALUES
-('1.0.2', 'Banco criado pelo script banco/papelaria.sql', TRUE, 0);
+('1.1.0', 'Banco criado pelo script banco/papelaria.sql', TRUE, 0);
 
 -- =====================================================================
 -- VIEWS de apoio às consultas do sistema
@@ -490,3 +538,14 @@ INSERT INTO auditoria (id_usuario, tabela, operacao, id_registro, detalhes) VALU
 (1, 'usuarios', 'LOGIN', 1, 'Login do administrador'),
 (3, 'vendas',   'INSERT', 6, 'Venda registrada no valor de R$ 63,63'),
 (3, 'vendas',   'UPDATE', 5, 'Venda cancelada a pedido do cliente');
+
+-- Combos e kits (preço do combo menor que a soma dos produtos)
+INSERT INTO combos (nome, descricao, preco) VALUES
+('Kit Volta às Aulas', '2 cadernos universitários, lápis, borracha e caneta', 99.90),
+('Kit Escritório',     'Resma de sulfite, grampeador e clipes',               54.90),
+('Combo Impressão',    'Cartucho preto + cartucho colorido 664',             124.90);
+
+INSERT INTO combos_produtos (id_combo, id_produto, quantidade) VALUES
+(1, 1, 2), (1, 3, 1), (1, 4, 1), (1, 18, 1),
+(2, 6, 1), (2, 7, 1), (2, 8, 1),
+(3, 16, 1), (3, 17, 1);

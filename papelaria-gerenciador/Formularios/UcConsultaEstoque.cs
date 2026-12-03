@@ -18,6 +18,20 @@ namespace papelaria_gerenciador.Formularios
         public UcConsultaEstoque() : base("Consulta de estoque",
             "Produtos marcados como \"Repor\" estão no estoque mínimo ou abaixo. Para dar entrada, use Entrada e saída.")
         {
+            BotoesExportar(() => new Exportacao.DadosExportacao
+            {
+                Titulo = "Consulta de estoque",
+                Subtitulo = $"Categoria: {cboCategoria.Text}" + (chkBaixo.Checked ? "  ·  Só o que precisa repor" : "") +
+                            (txtFiltro.Text.Trim().Length > 0 ? $"  ·  Pesquisa: {txtFiltro.Text.Trim()}" : ""),
+                Indicadores = new()
+                {
+                    ("Produtos", _produtos!.Text), ("Unidades em estoque", _unidades!.Text),
+                    ("Valor em estoque (custo)", _valor!.Text), ("Precisam repor", _baixo!.Text),
+                },
+                Grade = dgv,
+                NomeArquivo = $"estoque_{DateTime.Today:yyyyMMdd}",
+            });
+
             AdicionarTopo(Linha(Campo("Pesquisar", txtFiltro, 300), Campo("Categoria", cboCategoria, 200), chkBaixo));
 
             var cartoes = new FlowLayoutPanel { Height = 108, WrapContents = false, Padding = new Padding(0, 4, 0, 12) };

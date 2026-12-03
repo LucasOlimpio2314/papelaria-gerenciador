@@ -15,6 +15,12 @@ namespace papelaria_gerenciador.Formularios
         private readonly Label _valorProdutos;
         private readonly Label _valorEstoqueBaixo;
         private readonly Label _valorClientes;
+        private readonly GraficoBarras _grafico = new()
+        {
+            Dock = DockStyle.Fill,
+            Titulo = "Vendas dos últimos 30 dias",
+            TextoVazio = "Nenhuma venda nos últimos 30 dias.",
+        };
 
         public UcDashboard()
         {
@@ -39,6 +45,23 @@ namespace papelaria_gerenciador.Formularios
             Tema.TextoVazio(dgvUltimasVendas, "Nenhuma venda registrada ainda.");
             lblEstoqueVazio.Visible = lblVendasVazio.Visible = false;
             Rotulos.TraduzirColunas(dgvUltimasVendas, "Situação");
+
+            // ---- gráfico de vendas por dia (linha de cima, ocupando as duas colunas) ----
+            var pnlGrafico = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(4), Margin = new Padding(0, 0, 0, 16) };
+            Tema.BordaFina(pnlGrafico);
+            pnlGrafico.Controls.Add(_grafico);
+            tlpListas.SuspendLayout();
+            tlpListas.Controls.Remove(pnlEstoque);
+            tlpListas.Controls.Remove(pnlVendas);
+            tlpListas.RowStyles.Clear();
+            tlpListas.RowCount = 2;
+            tlpListas.RowStyles.Add(new RowStyle(SizeType.Percent, 48F));
+            tlpListas.RowStyles.Add(new RowStyle(SizeType.Percent, 52F));
+            tlpListas.Controls.Add(pnlGrafico, 0, 0);
+            tlpListas.SetColumnSpan(pnlGrafico, 2);
+            tlpListas.Controls.Add(pnlEstoque, 0, 1);
+            tlpListas.Controls.Add(pnlVendas, 1, 1);
+            tlpListas.ResumeLayout();
 
             // ---- "O que você quer fazer?" (atalhos para as tarefas mais comuns) ----
             var acoes = new Panel { Dock = DockStyle.Top, Height = 116 };
@@ -101,8 +124,8 @@ namespace papelaria_gerenciador.Formularios
             lblMensagem.Text = "Carregando...";
             try
             {
-                var (ind, estoque, vendas) = await Task.Run(() =>
-                    (_dao.ObterIndicadores(), _dao.ListarEstoqueBaixo(), _dao.ListarUltimasVendas()));
+                var (ind, estoque, vendas, porDia) = await Task.Run(() =>
+                    (_dao.ObterIndicadores(), _dao.ListarEstoqueBaixo(), _dao.ListarUltimasVendas(), _dao.VendasPorDia(30)));
                 if (IsDisposed) return;
 
                 _valorVendasHoje.Text = ind.VendasHojeValor.ToString("C", PtBr);
@@ -113,6 +136,7 @@ namespace papelaria_gerenciador.Formularios
                 _valorEstoqueBaixo.Text = ind.ProdutosEstoqueBaixo.ToString(PtBr);
                 _valorClientes.Text = ind.ClientesAtivos.ToString(PtBr);
 
+                _grafico.Definir(porDia.Select(d => (d.dia.ToString("dd/MM", PtBr), d.valor)));
                 dgvEstoqueBaixo.DataSource = estoque;
                 dgvUltimasVendas.DataSource = vendas;
                 FormatarColunas();

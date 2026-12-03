@@ -32,6 +32,16 @@ namespace papelaria_gerenciador.Formularios
                 LblDica.Text += " Para desfazer uma venda (devolvendo os produtos ao estoque), selecione-a e clique em Cancelar venda.";
             }
 
+            BotoesExportar(() => new Exportacao.DadosExportacao
+            {
+                Titulo = "Histórico de vendas",
+                Subtitulo = $"Período: {filtroPeriodo.Inicio:dd/MM/yyyy} a {filtroPeriodo.Fim:dd/MM/yyyy}  ·  Situação: {cboStatus.Text}" +
+                            (txtFiltro.Text.Trim().Length > 0 ? $"  ·  Pesquisa: {txtFiltro.Text.Trim()}" : ""),
+                Indicadores = new() { ("Resumo", lblResumo.Text.Replace("  ·  ", " · ")) },
+                Grade = dgvVendas,
+                NomeArquivo = $"historico_vendas_{filtroPeriodo.Inicio:yyyyMMdd}_{filtroPeriodo.Fim:yyyyMMdd}",
+            });
+
             AdicionarTopo(Linha(filtroPeriodo, Campo("Situação", cboStatus, 130), Campo("Pesquisar", txtFiltro, 260), lblResumo));
             Espaco(4);
 

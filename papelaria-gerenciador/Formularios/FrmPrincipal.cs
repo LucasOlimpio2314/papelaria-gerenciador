@@ -68,6 +68,7 @@ namespace papelaria_gerenciador.Formularios
             new("CADASTROS", "", "Produtos",            Keys.None, () => new UcProdutos(), Todos),
             new("CADASTROS", "", "Categorias",          Keys.None, () => new UcCategorias(), new[] { ADMIN, GERENTE, ESTOQUISTA }),
             new("CADASTROS", "", "Fornecedores",        Keys.None, () => new UcFornecedores(), new[] { ADMIN, GERENTE, ESTOQUISTA }),
+            new("CADASTROS", "", "Combos e kits",       Keys.None, () => new UcCombos(), new[] { ADMIN, GERENTE }),
             new("CADASTROS", "", "Usuários",            Keys.None, () => new UcUsuarios(), new[] { ADMIN }),
         };
 

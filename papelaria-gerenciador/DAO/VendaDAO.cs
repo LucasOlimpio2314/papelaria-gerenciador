@@ -21,12 +21,15 @@ namespace papelaria_gerenciador.DAO
 
             var usuario = Sessao.UsuarioLogado ?? throw new InvalidOperationException("Nenhum usuário logado.");
 
+            var combos = itens.Where(i => i.EhCombo).ToList();
+            var produtos = Expandir(itens);   // combos abertos nos produtos que os formam
+
             using var conexao = Conexao.Abrir();
             using var transacao = conexao.BeginTransaction();
             try
             {
                 // 1) Confere o estoque travando as linhas (FOR UPDATE) para evitar venda simultânea
-                foreach (var item in itens)
+                foreach (var item in produtos)
                 {
                     using var cmd = new MySqlCommand("""
                         SELECT e.quantidade, p.ativo, p.nome
@@ -47,8 +50,8 @@ namespace papelaria_gerenciador.DAO
                 }
 
                 // 2) Cabeçalho da venda (totais calculados)
-                var subtotal = itens.Sum(i => i.Bruto);
-                var desconto = itens.Sum(i => i.Desconto);
+                var subtotal = produtos.Sum(i => i.Bruto);
+                var desconto = produtos.Sum(i => i.Desconto);
                 int idVenda;
                 using (var cmd = new MySqlCommand("""
                     INSERT INTO vendas (id_cliente, id_usuario, forma_pagamento, subtotal, desconto, valor_total, status)
@@ -66,7 +69,7 @@ namespace papelaria_gerenciador.DAO
                 }
 
                 // 3) Itens, baixa no estoque e movimentação de saída
-                foreach (var item in itens)
+                foreach (var item in produtos)
                 {
                     using (var cmd = new MySqlCommand("""
                         INSERT INTO itens_venda (id_venda, id_produto, quantidade, preco_unitario, desconto)
@@ -85,8 +88,22 @@ namespace papelaria_gerenciador.DAO
                         "VENDA", idVenda, null, null);
                 }
 
+                // 4) Combos vendidos (N:N vendas_combos)
+                foreach (var combo in combos)
+                {
+                    using var cmd = new MySqlCommand("""
+                        INSERT INTO vendas_combos (id_venda, id_combo, quantidade, preco_unitario)
+                        VALUES (@venda, @combo, @qtd, @preco)
+                        """, conexao, transacao);
+                    cmd.Parameters.AddWithValue("@venda", idVenda);
+                    cmd.Parameters.AddWithValue("@combo", combo.IdCombo);
+                    cmd.Parameters.AddWithValue("@qtd", combo.Quantidade);
+                    cmd.Parameters.AddWithValue("@preco", combo.PrecoCombo);
+                    cmd.ExecuteNonQuery();
+                }
+
                 AuditoriaDAO.Registrar(conexao, transacao, "vendas", "INSERT", idVenda,
-                    $"Venda registrada: {itens.Count} item(ns), total R$ {subtotal - desconto:N2}");
+                    $"Venda registrada: {itens.Count} item(ns){(combos.Count > 0 ? $" ({combos.Count} combo(s))" : "")}, total R$ {subtotal - desconto:N2}");
                 transacao.Commit();
                 return idVenda;
             }
@@ -95,6 +112,59 @@ namespace papelaria_gerenciador.DAO
                 transacao.Rollback();
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Abre cada combo nos produtos que o formam e junta tudo por produto (itens_venda tem um registro por produto).
+        /// O desconto do combo é repartido entre os produtos na proporção do preço de cada um.
+        /// </summary>
+        private static List<ItemVenda> Expandir(IReadOnlyList<ItemVenda> itens)
+        {
+            var porProduto = new Dictionary<int, (ItemVenda item, decimal descontoExtra)>();
+            void Somar(int idProduto, string nome, int qtd, decimal preco, decimal desconto, decimal percentual)
+            {
+                if (porProduto.TryGetValue(idProduto, out var atual))
+                {
+                    atual.item.Quantidade += qtd;
+                    porProduto[idProduto] = (atual.item, atual.descontoExtra + desconto);
+                }
+                else
+                    porProduto[idProduto] = (new ItemVenda
+                    {
+                        IdProduto = idProduto, Produto = nome, Quantidade = qtd,
+                        PrecoUnitario = preco, PercentualDesconto = percentual,
+                    }, desconto);
+            }
+
+            foreach (var item in itens)
+            {
+                if (!item.EhCombo)
+                {
+                    Somar(item.IdProduto, item.Produto, item.Quantidade, item.PrecoUnitario, item.Desconto, 0);
+                    continue;
+                }
+                var restante = item.Desconto;
+                for (var i = 0; i < item.Componentes.Count; i++)
+                {
+                    var c = item.Componentes[i];
+                    var qtd = c.Quantidade * item.Quantidade;
+                    var parte = i == item.Componentes.Count - 1
+                        ? restante
+                        : Math.Round(item.Desconto * (qtd * c.PrecoUnitario) / item.Bruto, 2);
+                    restante -= parte;
+                    Somar(c.IdProduto, c.Produto, qtd, c.PrecoUnitario, parte, 0);
+                }
+            }
+
+            // o desconto já vem calculado (promoção + combo): guarda como valor fixo no item
+            return porProduto.Values.Select(v => new ItemVenda
+            {
+                IdProduto = v.item.IdProduto,
+                Produto = v.item.Produto,
+                Quantidade = v.item.Quantidade,
+                PrecoUnitario = v.item.PrecoUnitario,
+                DescontoFixo = v.descontoExtra,
+            }).ToList();
         }
 
         /// <summary>Cancela a venda e devolve os produtos ao estoque (transação).</summary>

@@ -72,6 +72,27 @@ namespace papelaria_gerenciador.DAO
             LIMIT 10
             """);
 
+        /// <summary>Faturamento de cada um dos últimos dias (dias sem venda entram com zero), para o gráfico.</summary>
+        public List<(DateTime dia, decimal valor)> VendasPorDia(int dias)
+        {
+            var inicio = DateTime.Today.AddDays(1 - dias);
+            using var conexao = Conexao.Abrir();
+            using var cmd = new MySqlCommand("""
+                SELECT DATE(data_hora) AS dia, SUM(valor_total) AS valor
+                FROM vendas
+                WHERE status = 'CONCLUIDA' AND data_hora >= @inicio
+                GROUP BY DATE(data_hora)
+                """, conexao);
+            cmd.Parameters.AddWithValue("@inicio", inicio);
+            var porDia = new Dictionary<DateTime, decimal>();
+            using (var r = cmd.ExecuteReader())
+                while (r.Read()) porDia[r.GetDateTime(0).Date] = r.GetDecimal(1);
+            return Enumerable.Range(0, dias)
+                .Select(i => inicio.AddDays(i))
+                .Select(d => (d, porDia.GetValueOrDefault(d)))
+                .ToList();
+        }
+
         private static DataTable Consultar(string sql)
         {
             using var conexao = Conexao.Abrir();

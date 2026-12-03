@@ -98,6 +98,9 @@ TABLE_DESC = {
     "itens_pedido_compra": "Associativa N:N Pedido de Compra ↔ Produto (itens comprados).",
     "movimentacoes_estoque": "Histórico de entradas e saídas de estoque, com origem (venda, compra, ajuste...).",
     "auditoria": "Registro das operações realizadas pelos usuários (diferencial).",
+    "combos": "Combos e kits: conjunto de produtos vendido por um preço especial (diferencial).",
+    "combos_produtos": "Associativa N:N Combo ↔ Produto: produtos e quantidades que formam o combo.",
+    "vendas_combos": "Associativa N:N Venda ↔ Combo: combos vendidos em cada venda e o preço praticado.",
     "versao_sistema": "Versão atual do banco (linha única), usada pelo versionamento automático do sistema.",
     "versao_sistema_historico": "Registro de cada versão do banco aplicada pelo sistema, com resultado e duração.",
 }
@@ -131,7 +134,11 @@ COL_DESC_T = {
     ("versao_sistema", "menor"): "Número MENOR da versão (funcionalidade nova)",
     ("versao_sistema", "correcao"): "Número de CORREÇÃO da versão (ajuste)",
     ("versao_sistema", "atualizado_em"): "Data/hora da última atualização do banco",
-    ("versao_sistema_historico", "versao"): "Versão aplicada (ex.: 1.0.2)",
+    ("versao_sistema_historico", "versao"): "Versão aplicada (ex.: 1.1.0)",
+    ("combos", "nome"): "Nome do combo (único)",
+    ("combos", "ativo"): "Indica se o combo aparece na venda (exclusão lógica)",
+    ("combos_produtos", "quantidade"): "Unidades do produto em um combo",
+    ("vendas_combos", "quantidade"): "Quantidade de combos vendidos",
     ("versao_sistema_historico", "descricao"): "O que a versão alterou no banco",
     ("versao_sistema_historico", "sucesso"): "Indica se a versão foi aplicada sem erro",
     ("versao_sistema_historico", "erro"): "Mensagem de erro, quando houver",
@@ -187,6 +194,7 @@ DW, DH = 118, 62      # losango
 
 entities = {
     "CLIENTE": (150, 110), "VENDA": (480, 110), "USUARIO": (850, 110), "AUDITORIA": (1220, 110),
+    "COMBO": (150, 290),
     "PROMOCAO": (150, 430), "PRODUTO": (620, 430), "MOVIMENTACAO": (1100, 430),
     "CATEGORIA": (150, 760), "ESTOQUE": (420, 760), "FORNECEDOR": (760, 760), "PEDIDO_COMPRA": (1100, 760),
 }
@@ -199,7 +207,10 @@ relationships = [
     ("registra", "USUARIO", "(1,1)", "VENDA", "(0,N)", (665, 110), None, []),
     ("gera", "USUARIO", "(0,1)", "AUDITORIA", "(0,N)", (1035, 110), None, []),
     ("contém", "VENDA", "(0,N)", "PRODUTO", "(1,N)", (550, 270), None,
-     [("quantidade", (395, 225)), ("preço_unitário", (385, 272)), ("desconto", (400, 318))]),
+     [("quantidade", (690, 222)), ("preço_unitário", (705, 268)), ("desconto", (690, 314))]),
+    ("vende", "VENDA", "(0,N)", "COMBO", "(0,N)", (315, 205), None,
+     [("quantidade", (75, 205)), ("preço_unitário", (70, 168))]),
+    ("compõe", "COMBO", "(0,N)", "PRODUTO", "(1,N)", (385, 345), None, [("quantidade", (500, 330))]),
     ("executa", "USUARIO", "(1,1)", "MOVIMENTACAO", "(0,N)", (960, 270), "exec", []),
     ("aplica-se", "PROMOCAO", "(0,N)", "PRODUTO", "(1,N)", (385, 430), None, []),
     ("movimenta", "PRODUTO", "(1,1)", "MOVIMENTACAO", "(0,N)", (860, 430), None, []),
@@ -295,6 +306,7 @@ layout = {
     "categorias": (640, 20), "produtos": (640, 190), "estoque": (640, 530),
     "promocoes_produtos": (950, 20), "fornecedores_produtos": (950, 260), "itens_pedido_compra": (950, 530),
     "promocoes": (1260, 20), "fornecedores": (1260, 220), "pedidos_compra": (1260, 530),
+    "vendas_combos": (330, 810), "combos": (640, 810), "combos_produtos": (950, 810),
 }
 
 
@@ -334,11 +346,13 @@ ROUTES = {
     ("movimentacoes_estoque", "id_venda"): [(566, 600), (598, 600), (598, 80), (566, 80)],
     ("movimentacoes_estoque", "id_pedido_compra"): [(448, 720), (448, 748), (1360, 748), (1360, 692)],
     ("pedidos_compra", "id_usuario"): [(1440, 692), (1440, 772), (8, 772), (8, 360), (20, 360)],
+    ("vendas_combos", "id_venda"): [(330, 850), (300, 850), (300, 60), (330, 60)],
+    ("combos_produtos", "id_produto"): [(1068, 810), (1068, 790), (912, 790), (912, 230), (876, 230)],
 }
 
 
 def physical_svg():
-    W, H = 1520, 790
+    W, H = 1520, 950
     s = [f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" class="diagram" '
          f'font-family="Arial, Helvetica, sans-serif">']
     edges = []
@@ -490,7 +504,7 @@ table.q thead { display: table-header-group; }
 table.q td.mono, table.q .mono { font-size: 8pt; }
 .paisagem { page: paisagem; break-before: page; break-after: page; }
 .paisagem h6.cap { margin-top: 0; }
-.diagram { width: 100%; height: auto; display: block; }
+.diagram { width: 100%; height: auto; max-height: 132mm; display: block; }
 .diagram .lines line, .diagram .lines polyline { stroke: #3e4c59; stroke-width: 1.4; fill: none; }
 .diagram line.attr { stroke: #7b8794; stroke-width: 1; }
 .diagram .ent { fill: #e3eef7; stroke: #143d59; stroke-width: 1.8; }
@@ -517,7 +531,7 @@ ENTITY_ATTRS = [
     ("USUÁRIO", "usuarios"), ("CLIENTE", "clientes"), ("CATEGORIA", "categorias"), ("PRODUTO", "produtos"),
     ("ESTOQUE", "estoque"), ("FORNECEDOR", "fornecedores"), ("PROMOÇÃO", "promocoes"), ("VENDA", "vendas"),
     ("PEDIDO DE COMPRA", "pedidos_compra"), ("MOVIMENTAÇÃO DE ESTOQUE", "movimentacoes_estoque"),
-    ("AUDITORIA", "auditoria"),
+    ("AUDITORIA", "auditoria"), ("COMBO", "combos"),
 ]
 
 CARD_ROWS = [
@@ -528,6 +542,8 @@ CARD_ROWS = [
     ("FORNECEDOR", "fornece", "PRODUTO", "N:N", "Um fornecedor fornece vários produtos e um produto pode ter vários fornecedores (fornecedores_produtos)."),
     ("PROMOÇÃO", "aplica-se", "PRODUTO", "N:N", "Uma promoção abrange vários produtos e um produto participa de várias promoções (promocoes_produtos)."),
     ("PEDIDO DE COMPRA", "inclui", "PRODUTO", "N:N", "Um pedido inclui um ou mais produtos; um produto aparece em vários pedidos (itens_pedido_compra)."),
+    ("COMBO", "compõe", "PRODUTO", "N:N", "Um combo é formado por um ou mais produtos; um produto pode fazer parte de vários combos (combos_produtos)."),
+    ("VENDA", "vende", "COMBO", "N:N", "Uma venda pode incluir vários combos e um combo é vendido em várias vendas (vendas_combos)."),
     ("CATEGORIA", "classifica", "PRODUTO", "1:N", "Todo produto pertence a exatamente uma categoria."),
     ("PRODUTO", "possui", "ESTOQUE", "1:1", "Cada produto possui exatamente um registro de saldo de estoque."),
     ("FORNECEDOR", "recebe", "PEDIDO DE COMPRA", "1:N", "Cada pedido de compra é emitido para um único fornecedor."),
@@ -540,7 +556,8 @@ CARD_ROWS = [
 
 DD_ORDER = ["usuarios", "clientes", "categorias", "produtos", "estoque", "fornecedores", "fornecedores_produtos",
             "promocoes", "promocoes_produtos", "vendas", "itens_venda", "pedidos_compra", "itens_pedido_compra",
-            "movimentacoes_estoque", "auditoria", "versao_sistema", "versao_sistema_historico"]
+            "movimentacoes_estoque", "auditoria", "combos", "combos_produtos", "vendas_combos",
+            "versao_sistema", "versao_sistema_historico"]
 
 DD_TITULO = {
     "usuarios": "usuários do sistema", "clientes": "clientes", "categorias": "categorias de produtos",
@@ -549,7 +566,9 @@ DD_TITULO = {
     "promocoes_produtos": "associativa promoção e produto", "vendas": "vendas",
     "itens_venda": "associativa venda e produto", "pedidos_compra": "pedidos de compra",
     "itens_pedido_compra": "associativa pedido e produto", "movimentacoes_estoque": "movimentações de estoque",
-    "auditoria": "auditoria de operações", "versao_sistema": "versão atual do banco",
+    "auditoria": "auditoria de operações", "combos": "combos e kits",
+    "combos_produtos": "associativa combo e produto", "vendas_combos": "associativa venda e combo",
+    "versao_sistema": "versão atual do banco",
     "versao_sistema_historico": "histórico de versões aplicadas",
 }
 
@@ -674,15 +693,16 @@ def corpo(doc):
     a(f"""<p>Este documento apresenta a modelagem do banco de dados do Sistema Gerenciador de Papelaria, aplicação desktop
 desenvolvida em C# Windows Forms com banco de dados MySQL como atividade final da disciplina de {DISCIPLINA}. A papelaria
 comercializa materiais escolares e de escritório, itens de informática, livros, cadernos, canetas, impressoras e cartuchos,
-e o sistema controla clientes, fornecedores, produtos, estoque, compras, vendas, promoções e usuários.</p>
+e o sistema controla clientes, fornecedores, produtos, estoque, compras, vendas, promoções, combos e usuários.</p>
 <p>São apresentados o modelo conceitual, por meio do Modelo Entidade-Relacionamento (MER) na notação de Chen (CHEN, 1976),
 e o modelo físico implementado no MySQL 8.4, com o diagrama de tabelas, o dicionário de dados, as chaves, as restrições e
 as decisões de modelagem adotadas (ELMASRI; NAVATHE, 2018; HEUSER, 2009). O dicionário de dados foi gerado a partir do
 próprio banco criado pelo script <code>banco/papelaria.sql</code>, o que garante que o documento corresponda exatamente
 ao que está implementado.</p>
 <p>O banco possui {ntab} tabelas físicas, acima do mínimo de 10 exigido, todas com chave primária e integridade
-referencial por chaves estrangeiras. São quatro relacionamentos muitos-para-muitos (N:N), acima do mínimo de três:
-Venda e Produto, Fornecedor e Produto, Promoção e Produto, e Pedido de Compra e Produto. O banco conta ainda com
+referencial por chaves estrangeiras. São seis relacionamentos muitos-para-muitos (N:N), acima do mínimo de três:
+Venda e Produto, Fornecedor e Produto, Promoção e Produto, Pedido de Compra e Produto, Combo e Produto, e Venda e
+Combo. O banco conta ainda com
 restrições de domínio (<code>CHECK</code>, <code>UNIQUE</code>, <code>NOT NULL</code> e <code>ENUM</code>), três
 <i>views</i> de apoio às consultas e massa de dados para demonstração. O Quadro 1 relaciona as entidades mínimas
 exigidas no enunciado às tabelas criadas.</p>""")
@@ -692,20 +712,21 @@ exigidas no enunciado às tabelas criadas.</p>""")
             ("Promoções", "promocoes")]
     linhas = [[e, f"<span class='mono'>{t}</span>"] for e, t in exig]
     linhas.append(["<i>Tabelas adicionais</i>", "<span class='mono'>fornecedores_produtos, promocoes_produtos, "
-                   "movimentacoes_estoque, auditoria, versao_sistema, versao_sistema_historico</span>"])
+                   "movimentacoes_estoque, auditoria, combos, combos_produtos, vendas_combos, versao_sistema, "
+                   "versao_sistema_historico</span>"])
     a(quadro(doc, "Entidades mínimas exigidas e tabelas criadas", ["Entidade exigida", "Tabela no banco"], linhas,
              ["35%", "65%"]))
 
     # 2 ---------------------------------------------------------------------
     a(doc.secao(1, "2", "MODELO CONCEITUAL"))
-    a("""<p>O modelo conceitual descreve os dados do negócio sem depender do SGBD. Foram identificadas onze entidades e
-quinze relacionamentos, representados no Diagrama Entidade-Relacionamento (DER) da Figura 1, na notação de Peter Chen:
+    a("""<p>O modelo conceitual descreve os dados do negócio sem depender do SGBD. Foram identificadas doze entidades e
+dezessete relacionamentos, representados no Diagrama Entidade-Relacionamento (DER) da Figura 1, na notação de Peter Chen:
 retângulos para entidades, losangos para relacionamentos e elipses para atributos de relacionamento. As cardinalidades
 estão no formato (mínimo, máximo) e são lidas a partir da entidade oposta.</p>""")
     a(doc.secao(2, "2.1", "Diagrama entidade-relacionamento"))
     a("""<p>A Figura 1, apresentada na página seguinte em orientação paisagem para melhor leitura, mostra o modelo completo.
-Os relacionamentos <i>contém</i>, <i>fornece</i>, <i>aplica-se</i> e <i>inclui</i> são do tipo N:N e possuem atributos
-próprios, como quantidade e preço, que no modelo físico passam a ser colunas das tabelas associativas.</p>""")
+Os relacionamentos <i>contém</i>, <i>fornece</i>, <i>aplica-se</i>, <i>inclui</i>, <i>compõe</i> e <i>vende</i> são do
+tipo N:N e, com exceção de <i>aplica-se</i>, possuem atributos próprios, como quantidade e preço, que no modelo físico passam a ser colunas das tabelas associativas.</p>""")
     a('</div><div class="paisagem">')
     a(doc.legenda("Figura", "Diagrama entidade-relacionamento (notação de Chen)"))
     a(chen_svg())
@@ -747,8 +768,8 @@ exclusão das chaves estrangeiras. Os dados foram extraídos do <code>informatio
 script.</p>""")
     a(dd_quadros(doc))
     a(doc.secao(2, "3.3", "Relacionamentos muitos-para-muitos"))
-    a("""<p>Cada relacionamento N:N foi implementado com uma tabela associativa que recebe as chaves das duas entidades e
-guarda os atributos do próprio relacionamento, conforme o Quadro 21. Nas tabelas de itens foi usada uma chave primária
+    a(f"""<p>Cada relacionamento N:N foi implementado com uma tabela associativa que recebe as chaves das duas entidades e
+guarda os atributos do próprio relacionamento, conforme o Quadro {4 + len(DD_ORDER)}. Nas tabelas de itens foi usada uma chave primária
 substituta para simplificar o mapeamento das classes Model e DAO em C#; a restrição <code>UNIQUE</code> sobre o par de
 chaves estrangeiras impede que o mesmo produto apareça duas vezes na mesma venda ou no mesmo pedido.</p>""")
     a(quadro(doc, "Relacionamentos N:N e tabelas associativas",
@@ -760,10 +781,14 @@ chaves estrangeiras impede que o mesmo produto apareça duas vezes na mesma vend
               ["Fornecedor e Produto", "<span class='mono'>fornecedores_produtos</span>",
                "PK composta (id_fornecedor, id_produto)", "preco_compra, prazo_entrega_dias"],
               ["Promoção e Produto", "<span class='mono'>promocoes_produtos</span>",
-               "PK composta (id_promocao, id_produto)", "—"]],
+               "PK composta (id_promocao, id_produto)", "—"],
+              ["Combo e Produto", "<span class='mono'>combos_produtos</span>",
+               "PK composta (id_combo, id_produto)", "quantidade"],
+              ["Venda e Combo", "<span class='mono'>vendas_combos</span>",
+               "PK composta (id_venda, id_combo)", "quantidade, preco_unitario"]],
              ["22%", "24%", "27%", "27%"]))
     a(doc.secao(2, "3.4", "Views de consulta"))
-    a("""<p>Três <i>views</i> simplificam as consultas mais usadas pelo sistema, conforme o Quadro 22.</p>""")
+    a(f"""<p>Três <i>views</i> simplificam as consultas mais usadas pelo sistema, conforme o Quadro {5 + len(DD_ORDER)}.</p>""")
     a(quadro(doc, "Views do banco de dados", ["View", "Finalidade"],
              [["<span class='mono'>vw_estoque_baixo</span>",
                "Produtos ativos cuja quantidade em estoque está igual ou abaixo do estoque mínimo, com categoria e localização."],
@@ -777,7 +802,15 @@ chaves estrangeiras impede que o mesmo produto apareça duas vezes na mesma vend
 MAIOR.MENOR.CORREÇÃO. Ao ser aberto, o sistema compara essa versão com a versão definida no código e executa, em ordem e
 dentro de uma transação, as atualizações que faltam; cada execução é registrada em
 <code>versao_sistema_historico</code>, com o resultado e a duração. Assim, o banco pode ser criado do zero pelo próprio
-sistema e evoluir sem perda de dados. O script <code>banco/papelaria.sql</code> já entrega o banco na versão 1.0.2.</p>""")
+sistema e evoluir sem perda de dados. O script <code>banco/papelaria.sql</code> já entrega o banco na versão 1.1.0.</p>""")
+    a(doc.secao(2, "3.6", "Combos e kits"))
+    a("""<p>O combo (ou kit) é um conjunto de produtos vendido por um preço especial. A tabela <code>combos</code> guarda o
+nome e o preço do combo, e a associativa <code>combos_produtos</code> guarda quais produtos e quantas unidades de cada
+um formam o combo. Na venda, o combo é aberto nos produtos que o compõem: cada produto entra em <code>itens_venda</code>
+com a baixa normal no estoque, e a diferença entre o preço normal e o preço do combo é repartida como desconto entre
+eles, na proporção do preço de cada um. A associativa <code>vendas_combos</code> registra quais combos foram vendidos e
+por qual preço. Assim o controle de estoque e os relatórios por produto continuam corretos sem que o combo precise de
+estoque próprio.</p>""")
 
     # 4 ---------------------------------------------------------------------
     a(doc.secao(1, "4", "DECISÕES DE MODELAGEM"))
@@ -787,7 +820,8 @@ sistema e evoluir sem perda de dados. O script <code>banco/papelaria.sql</code> 
 <ul>
   <li><b>1FN:</b> todos os atributos são atômicos; não há listas nem grupos repetidos, e os itens de venda e de pedido
       ficam em tabelas próprias;</li>
-  <li><b>2FN:</b> nas tabelas com chave composta (<code>fornecedores_produtos</code> e <code>promocoes_produtos</code>),
+  <li><b>2FN:</b> nas tabelas com chave composta (<code>fornecedores_produtos</code>, <code>promocoes_produtos</code>,
+      <code>combos_produtos</code> e <code>vendas_combos</code>),
       os atributos não chave dependem da chave inteira; por exemplo, o preço de compra depende do par fornecedor e
       produto;</li>
   <li><b>3FN:</b> não há dependências transitivas; a categoria é uma entidade separada referenciada por chave
@@ -806,7 +840,7 @@ negativo.</p>""")
     a(doc.secao(2, "4.3", "Transações"))
     a("""<p>O registro de uma venda é executado em uma única transação, confirmada com <code>COMMIT</code> ou desfeita com
 <code>ROLLBACK</code> em caso de erro. Dentro dela o sistema insere a venda, insere os itens, dá baixa no estoque e
-registra as movimentações. Se o estoque for insuficiente, a restrição <code>CHECK</code> faz a operação falhar e nada é
+registra as movimentações e os combos vendidos. Se o estoque for insuficiente, a restrição <code>CHECK</code> faz a operação falhar e nada é
 gravado. O cancelamento de venda e as movimentações manuais de estoque seguem o mesmo princípio.</p>""")
     a(doc.secao(2, "4.4", "Integridade referencial"))
     a("""<p>As ações das chaves estrangeiras foram escolhidas conforme o significado de cada vínculo:</p>
@@ -843,7 +877,7 @@ de dados do script.</p>""")
 
     # 6 ---------------------------------------------------------------------
     a(doc.secao(1, "6", "CONSIDERAÇÕES FINAIS"))
-    a(f"""<p>A modelagem apresentada atende aos requisitos da atividade: {ntab} tabelas, quatro relacionamentos N:N,
+    a(f"""<p>A modelagem apresentada atende aos requisitos da atividade: {ntab} tabelas, seis relacionamentos N:N,
 chaves primárias e estrangeiras em todas as tabelas, restrições de domínio e massa de dados para demonstração. As
 decisões de normalização, de integridade referencial e de uso de transações garantem que o banco permaneça coerente
 mesmo diante de falhas, e o histórico de movimentações e a auditoria permitem rastrear todas as operações
@@ -941,9 +975,9 @@ def pretextuais(doc):
 desenvolvida em C# Windows Forms com banco de dados MySQL como atividade final da disciplina de {E(DISCIPLINA)} da
 Universidade Nove de Julho. O sistema atende uma papelaria que comercializa materiais escolares e de escritório, itens de
 informática, livros, impressoras e cartuchos, e controla clientes, fornecedores, produtos, estoque, compras, vendas,
-promoções e usuários. São descritos o modelo conceitual, por meio do Modelo Entidade-Relacionamento na notação de Chen,
-com onze entidades e seus relacionamentos e cardinalidades, e o modelo físico implementado no MySQL 8.4, com
-{len(tables)} tabelas, quatro relacionamentos muitos-para-muitos resolvidos por tabelas associativas, chaves primárias e
+promoções, combos e usuários. São descritos o modelo conceitual, por meio do Modelo Entidade-Relacionamento na notação
+de Chen, com doze entidades e seus relacionamentos e cardinalidades, e o modelo físico implementado no MySQL 8.4, com
+{len(tables)} tabelas, seis relacionamentos muitos-para-muitos resolvidos por tabelas associativas, chaves primárias e
 estrangeiras, restrições de domínio, índices e <i>views</i> de consulta. Por fim, são registradas as decisões de
 modelagem relativas à normalização, ao controle de estoque, ao uso de transações, à integridade referencial, à segurança
 e ao versionamento automático do banco.</p>
@@ -956,9 +990,10 @@ entidade-relacionamento. Windows Forms.</p>
 <p>This document presents the database modeling of the Stationery Store Management System, a desktop application
 developed in C# Windows Forms with a MySQL database as the final project of the Visual Programming course at Universidade
 Nove de Julho. The system serves a stationery store that sells school and office supplies, computer items, books,
-printers and cartridges, and manages customers, suppliers, products, inventory, purchases, sales, promotions and users.
-It describes the conceptual model, using Chen's Entity-Relationship notation, with eleven entities and their
-relationships and cardinalities, and the physical model implemented in MySQL 8.4, with {len(tables)} tables, four
+printers and cartridges, and manages customers, suppliers, products, inventory, purchases, sales, promotions, bundles
+and users.
+It describes the conceptual model, using Chen's Entity-Relationship notation, with twelve entities and their
+relationships and cardinalities, and the physical model implemented in MySQL 8.4, with {len(tables)} tables, six
 many-to-many relationships resolved by associative tables, primary and foreign keys, domain constraints, indexes and
 query views. Finally, it records the modeling decisions regarding normalization, inventory control, transactions,
 referential integrity, security and automatic database versioning.</p>

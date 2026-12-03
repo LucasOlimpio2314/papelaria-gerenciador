@@ -19,8 +19,12 @@ namespace papelaria_gerenciador.Formularios
         private readonly ProdutoDAO _produtoDao = new();
         private readonly ClienteDAO _clienteDao = new();
         private readonly VendaDAO _vendaDao = new();
+        private readonly ComboDAO _comboDao = new();
         private readonly BindingList<ItemVenda> _carrinho = new();
         private List<Produto> _produtos = new();
+        /// <summary>Produtos + combos (o combo aparece na busca como uma linha "Combo: nome", com id negativo).</summary>
+        private List<Produto> _busca = new();
+        private Dictionary<int, Combo> _combos = new();
 
         // ---- esquerda: busca, resultados e itens ----
         private readonly TextBox txtBusca = new()
@@ -54,7 +58,7 @@ namespace papelaria_gerenciador.Formularios
         private readonly Button btnFinalizar = new() { Text = "Finalizar venda    F10", Dock = DockStyle.Top, Height = 54 };
 
         public UcNovaVenda() : base("Nova venda",
-            "Digite o nome do produto (ou passe o leitor de código de barras) e tecle Enter. Para concluir, tecle F10.")
+            "Digite o nome do produto ou do combo (ou passe o leitor de código de barras) e tecle Enter. Para concluir, tecle F10.")
         {
             // ================= direita =================
             var direita = new Panel { Width = 370, BackColor = Color.White, Padding = new Padding(24, 18, 24, 20) };
@@ -88,7 +92,7 @@ namespace papelaria_gerenciador.Formularios
             totais.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 12 });
             totais.Controls.Add(lblTotal);
             totais.Controls.Add(LinhaResumo("Total a pagar", null, 22));
-            totais.Controls.Add(LinhaResumo("Descontos (promoções)", lblDescontos, 26));
+            totais.Controls.Add(LinhaResumo("Promoções e combos", lblDescontos, 26));
             totais.Controls.Add(LinhaResumo("Subtotal", lblSubtotal, 34));
             totais.Paint += (_, e) =>
             {
@@ -150,7 +154,7 @@ namespace papelaria_gerenciador.Formularios
             Tema.AdicionarColuna(dgvResultados, nameof(Produto.CodigoBarras), "Código", 80);
             Tema.AdicionarColuna(dgvResultados, nameof(Produto.PrecoVenda), "Preço", 55, "C2", true);
             Tema.AdicionarColuna(dgvResultados, nameof(Produto.Quantidade), "Em estoque", 50, alinharDireita: true);
-            Tema.AdicionarColuna(dgvResultados, nameof(Produto.PromocaoPercentual), "Promoção", 50, "0.##'%';;''", true);
+            Tema.AdicionarColuna(dgvResultados, nameof(Produto.PromocaoPercentual), "Desconto", 50, "0.##'%';;''", true);
             Tema.TextoVazio(dgvResultados, "Nenhum produto encontrado com esse nome ou código.");
             dgvResultados.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) AdicionarSelecionado(); };
             dgvResultados.KeyDown += (_, e) =>
@@ -159,8 +163,9 @@ namespace papelaria_gerenciador.Formularios
             };
             dgvResultados.CellFormatting += (_, e) =>
             {
-                if (e.RowIndex >= 0 && dgvResultados.Rows[e.RowIndex].DataBoundItem is Produto { Quantidade: <= 0 })
-                    e.CellStyle!.ForeColor = Tema.TextoSecundario;
+                if (e.RowIndex < 0 || dgvResultados.Rows[e.RowIndex].DataBoundItem is not Produto p) return;
+                if (p.Quantidade <= 0) e.CellStyle!.ForeColor = Tema.TextoSecundario;
+                else if (p.IdProduto < 0) e.CellStyle!.ForeColor = Tema.Primaria;   // combo
             };
 
             dgvCarrinho.AutoGenerateColumns = false;
@@ -231,6 +236,16 @@ namespace papelaria_gerenciador.Formularios
             try
             {
                 _produtos = _produtoDao.Listar();
+                _combos = _comboDao.Listar().Where(c => c.Itens.All(i => i.ProdutoAtivo)).ToDictionary(c => c.IdCombo);
+                _busca = _produtos.Concat(_combos.Values.Select(c => new Produto
+                {
+                    IdProduto = -c.IdCombo,
+                    Nome = "Combo: " + c.Nome,
+                    PrecoVenda = c.PrecoVenda,
+                    Quantidade = c.Disponivel,
+                    PromocaoPercentual = c.EconomiaPercentual,
+                    Descricao = c.Descricao,
+                })).ToList();
                 Pesquisar();
             }
             catch (Exception ex) { Erro(Validacao.MensagemErro(ex)); }
@@ -251,7 +266,7 @@ namespace papelaria_gerenciador.Formularios
                 pnlResultados.Visible = false;
                 return;
             }
-            var encontrados = _produtos
+            var encontrados = _busca
                 .Where(p => p.CodigoBarras == texto
                             || (p.CodigoBarras?.StartsWith(texto) ?? false)
                             || Comparador.IndexOf(p.Nome, texto, SemAcentoNemCaixa) >= 0)
@@ -301,7 +316,77 @@ namespace papelaria_gerenciador.Formularios
                 return;
             }
             var (qtdDigitada, _) = LerBusca();
-            Adicionar(p, qtdDigitada ?? (int)nudQtd.Value);
+            var qtd = qtdDigitada ?? (int)nudQtd.Value;
+            if (p.IdProduto < 0 && _combos.TryGetValue(-p.IdProduto, out var combo))
+                AdicionarCombo(combo, qtd);
+            else
+                Adicionar(p, qtd);
+        }
+
+        /// <summary>Quantas unidades de cada produto o carrinho usa (somando os produtos de dentro dos combos).</summary>
+        private Dictionary<int, int> Demanda()
+        {
+            var d = new Dictionary<int, int>();
+            void Somar(int id, int q) => d[id] = d.GetValueOrDefault(id) + q;
+            foreach (var i in _carrinho)
+                if (i.EhCombo) foreach (var c in i.Componentes) Somar(c.IdProduto, c.Quantidade * i.Quantidade);
+                else Somar(i.IdProduto, i.Quantidade);
+            return d;
+        }
+
+        /// <summary>Confere se o estoque dá para o carrinho mais o que se quer adicionar. Devolve a mensagem de erro ou null.</summary>
+        private string? FaltaEstoque(IEnumerable<(int idProduto, int qtd)> adicionar)
+        {
+            var demanda = Demanda();
+            foreach (var (id, q) in adicionar) demanda[id] = demanda.GetValueOrDefault(id) + q;
+            foreach (var (id, q) in demanda)
+            {
+                var p = _produtos.FirstOrDefault(x => x.IdProduto == id);
+                if (p == null) return "Um dos produtos não está mais disponível para venda.";
+                if (q > p.Quantidade)
+                    return p.Quantidade <= 0
+                        ? $"{p.Nome} está sem estoque."
+                        : $"Estoque insuficiente de {p.Nome}: só há {p.Quantidade} {p.Unidade}.";
+            }
+            return null;
+        }
+
+        private void AdicionarCombo(Combo combo, int qtd)
+        {
+            if (qtd <= 0)
+            {
+                Erro("A quantidade precisa ser maior que zero.", txtBusca);
+                return;
+            }
+            if (FaltaEstoque(combo.Itens.Select(i => (i.IdProduto, i.Quantidade * qtd))) is { } falta)
+            {
+                Erro($"Não dá para vender o combo {combo.Nome}. {falta}", txtBusca);
+                return;
+            }
+            var existente = _carrinho.FirstOrDefault(i => i.IdCombo == combo.IdCombo);
+            if (existente != null)
+                existente.Quantidade += qtd;
+            else
+                _carrinho.Add(new ItemVenda
+                {
+                    IdCombo = combo.IdCombo,
+                    Produto = "Combo: " + combo.Nome,
+                    Quantidade = qtd,
+                    PrecoUnitario = combo.PrecoNormal,
+                    PrecoCombo = combo.PrecoVenda,
+                    Componentes = combo.Itens,
+                    Disponivel = combo.Disponivel,
+                });
+            _carrinho.ResetBindings();
+
+            var linha = _carrinho.IndexOf(existente ?? _carrinho[^1]);
+            dgvCarrinho.CurrentCell = dgvCarrinho.Rows[linha].Cells[0];
+            Sucesso($"{qtd} × combo {combo.Nome} adicionado. Economia de {combo.Economia * qtd:C2}.");
+
+            nudQtd.Value = 1;
+            txtBusca.Clear();
+            txtBusca.Focus();
+            AtualizarTotais();
         }
 
         private void Adicionar(Produto p, int qtd)
@@ -311,13 +396,11 @@ namespace papelaria_gerenciador.Formularios
                 Erro("A quantidade precisa ser maior que zero.", txtBusca);
                 return;
             }
-            var existente = _carrinho.FirstOrDefault(i => i.IdProduto == p.IdProduto);
+            var existente = _carrinho.FirstOrDefault(i => !i.EhCombo && i.IdProduto == p.IdProduto);
             var total = qtd + (existente?.Quantidade ?? 0);
-            if (total > p.Quantidade)
+            if (FaltaEstoque(new[] { (p.IdProduto, qtd) }) is { } falta)
             {
-                Erro(p.Quantidade <= 0
-                    ? $"{p.Nome} está sem estoque."
-                    : $"Estoque insuficiente de {p.Nome}: só há {p.Quantidade} {p.Unidade}.", txtBusca);
+                Erro(falta, txtBusca);
                 return;
             }
 
@@ -351,7 +434,10 @@ namespace papelaria_gerenciador.Formularios
             switch (e.KeyCode)
             {
                 case Keys.Add or Keys.Oemplus:
-                    if (item.Quantidade + 1 > item.Disponivel) { Erro($"Só há {item.Disponivel} em estoque."); break; }
+                    var mais = item.EhCombo
+                        ? item.Componentes.Select(c => (c.IdProduto, c.Quantidade))
+                        : new[] { (item.IdProduto, 1) };
+                    if (FaltaEstoque(mais) is { } falta) { Erro(falta); break; }
                     item.Quantidade++;
                     break;
                 case Keys.Subtract or Keys.OemMinus:

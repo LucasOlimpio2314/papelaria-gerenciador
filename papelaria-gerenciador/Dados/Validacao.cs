@@ -84,6 +84,9 @@ namespace papelaria_gerenciador.Dados
 
         private static string CampoDuplicado(string mensagem)
         {
+            // "Duplicate entry 'valor' for key 'tabela.uq_...'": olha só o nome da chave, não o valor digitado
+            var chave = mensagem.LastIndexOf("for key", StringComparison.OrdinalIgnoreCase);
+            if (chave >= 0) mensagem = mensagem[chave..].ToLowerInvariant();
             if (mensagem.Contains("cpf")) return "CPF.";
             if (mensagem.Contains("cnpj")) return "CNPJ.";
             if (mensagem.Contains("codigo")) return "código de barras.";

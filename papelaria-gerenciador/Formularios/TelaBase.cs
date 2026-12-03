@@ -118,6 +118,27 @@ namespace papelaria_gerenciador.Formularios
 
         protected void LimparAviso() => _aviso.Esconder();
 
+        // ------------------------------------------------------------------ exportação
+        /// <summary>Coloca os botões "Exportar PDF" e "Exportar Excel" no cabeçalho da tela.</summary>
+        protected void BotoesExportar(Func<Exportacao.DadosExportacao> dados)
+        {
+            var excel = Botao("Exportar Excel", false, (_, _) => Exportar(dados, false), 140);
+            var pdf = Botao("Exportar PDF", false, (_, _) => Exportar(dados, true), 130);
+            AcaoTopo(excel, pdf);
+        }
+
+        private void Exportar(Func<Exportacao.DadosExportacao> dados, bool pdf)
+        {
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                var caminho = Exportacao.Exportador.Exportar(FindForm()!, dados(), pdf);
+                if (caminho != null) Sucesso("Arquivo salvo: " + Path.GetFileName(caminho));
+            }
+            catch (Exception ex) { Erro(Dados.Validacao.MensagemErro(ex)); }
+            finally { Cursor = Cursors.Default; }
+        }
+
         // ------------------------------------------------------------------ teclado
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {

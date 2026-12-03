@@ -38,23 +38,25 @@ O projeto aplica os conteúdos da disciplina:
 ## Funcionalidades
 
 - **Login** com senha criptografada (SHA-256) e perfis de acesso: Administrador, Gerente, Vendedor e Estoquista.
-- **Início (dashboard)**: vendas do dia e do mês, produtos que precisam de reposição, últimas vendas e atalhos para as tarefas mais comuns.
+- **Início (dashboard)**: vendas do dia e do mês, gráfico das vendas dos últimos 30 dias, produtos que precisam de reposição, últimas vendas e atalhos para as tarefas mais comuns.
 - **Nova venda**:
   - busca por nome ou código de barras, ignorando acentos;
   - `3*caneta` lança 3 unidades de uma vez;
   - promoções aplicadas automaticamente;
+  - combos e kits vendidos pelo preço especial (os produtos do combo saem do estoque normalmente);
   - total e troco calculados na hora;
   - baixa automática do estoque em transação.
 - **Histórico de vendas** com filtros por período, situação e pesquisa. O cancelamento exige um motivo e devolve os produtos ao estoque.
 - **Relatório de vendas**:
   - indicadores do período;
-  - detalhamento por produto, vendedor, forma de pagamento e dia;
-  - exportação para Excel (CSV).
+  - detalhamento por produto, vendedor, forma de pagamento e dia, com gráfico ao lado da tabela;
+  - exportação para PDF e Excel (.xlsx).
+- **Exportação para PDF e Excel** também no Histórico de vendas e na Consulta de estoque. O PDF leva os indicadores, o gráfico e a tabela; a planilha guarda números e datas como valores de verdade (dá para somar e filtrar).
 - **Estoque**:
   - consulta com destaque para o que precisa repor;
   - entrada e saída manual (chegada de mercadoria, perdas, ajustes), com prévia do saldo;
   - histórico de movimentações.
-- **Cadastros (CRUD)** de clientes, produtos, categorias, fornecedores (com os produtos que cada um fornece) e usuários.
+- **Cadastros (CRUD)** de clientes, produtos, categorias, fornecedores (com os produtos que cada um fornece), combos e kits (com os produtos de cada combo e a economia para o cliente) e usuários.
 - **Auditoria** de cada operação (quem fez, o quê e quando).
 - **Versionamento automático do banco**: ao abrir, o sistema cria ou atualiza o banco sozinho até a versão atual.
 
@@ -82,19 +84,19 @@ Capturas feitas com os dados de demonstração de `banco/papelaria.sql`.
 ![Tela de login](docs/telas/01-login.png)
 
 ### Início (dashboard)
-![Início com indicadores, estoque baixo e últimas vendas](docs/telas/02-inicio.png)
+![Início com indicadores, gráfico das vendas dos últimos 30 dias, estoque baixo e últimas vendas](docs/telas/02-inicio.png)
 
 ### Nova venda
-![Nova venda com itens no carrinho, promoção aplicada e total](docs/telas/03-nova-venda.png)
+![Nova venda com um combo e produtos no carrinho, combos na busca e total](docs/telas/03-nova-venda.png)
 
 ### Histórico de vendas
-![Histórico de vendas com filtros e itens da venda selecionada](docs/telas/04-historico.png)
+![Histórico de vendas com filtros, exportação e itens da venda selecionada](docs/telas/04-historico.png)
 
 ### Relatório de vendas
-![Relatório de vendas com indicadores do período](docs/telas/05-relatorio.png)
+![Relatório de vendas com indicadores, tabela por produto, gráfico e exportação para PDF e Excel](docs/telas/05-relatorio.png)
 
 ### Consulta de estoque
-![Consulta de estoque com destaque para o que precisa repor](docs/telas/06-estoque.png)
+![Consulta de estoque com destaque para o que precisa repor e exportação](docs/telas/06-estoque.png)
 
 ### Entrada e saída de estoque
 ![Movimentações de estoque e registro com prévia do saldo](docs/telas/07-entrada-saida.png)
@@ -105,35 +107,40 @@ Capturas feitas com os dados de demonstração de `banco/papelaria.sql`.
 ### Cadastro de clientes
 ![Lista e formulário de clientes](docs/telas/09-clientes.png)
 
+### Combos e kits
+![Lista de combos com a economia e formulário com os produtos do combo](docs/telas/10-combos.png)
+
 ## Tecnologias
 
 - C# / .NET 8 — Windows Forms
 - MySQL 8.4 (pacote `MySql.Data`)
-- Arquitetura em camadas: **Models**, **DAO** (acesso a dados) e **Formularios** (telas), mais **Dados** (conexão, sessão, validação) e **Versionamento**
+- [QuestPDF](https://www.questpdf.com/) (licença Community) para gerar PDF e [ClosedXML](https://github.com/ClosedXML/ClosedXML) para gerar planilhas do Excel
+- Gráficos desenhados com GDI+ (`System.Drawing`), sem biblioteca externa
+- Arquitetura em camadas: **Models**, **DAO** (acesso a dados) e **Formularios** (telas), mais **Dados** (conexão, sessão, validação), **Exportacao** (PDF e Excel) e **Versionamento**
 
 ## Estrutura do repositório
 
 ```
 papelaria-gerenciador.sln
 banco/
-  papelaria.sql            script completo: 17 tabelas, views e dados de demonstração
+  papelaria.sql            script completo: 20 tabelas, views e dados de demonstração
   configurar-mysql.ps1     configura o MySQL 8.4 como serviço do Windows
 docs/
   Modelagem_Papelaria.pdf  MER + modelo físico (entrega)
   gerar_pdf.py             gera o PDF da modelagem
   telas/                   capturas de tela usadas neste README
 papelaria-gerenciador/
-  Models/  DAO/  Dados/  Formularios/  Versionamento/
+  Models/  DAO/  Dados/  Formularios/  Exportacao/  Versionamento/
   conexao.exemplo.ini      modelo do arquivo de conexão
 ```
 
 ## Banco de dados
 
-O banco tem 17 tabelas:
+O banco tem 20 tabelas:
 
 - **Cadastros**: usuários, clientes, categorias, fornecedores e produtos.
 - **Estoque**: estoque, movimentações de estoque, pedidos de compra e itens dos pedidos.
-- **Vendas**: vendas, itens da venda, promoções e produtos em promoção.
+- **Vendas**: vendas, itens da venda, promoções, produtos em promoção, combos, produtos de cada combo e combos vendidos.
 - **Controle**: fornecedores × produtos, auditoria e controle de versão.
 
 Os relacionamentos **N:N** são resolvidos por tabelas associativas:
@@ -144,6 +151,8 @@ Os relacionamentos **N:N** são resolvidos por tabelas associativas:
 | Fornecedores × Produtos | `fornecedores_produtos` |
 | Promoções × Produtos | `promocoes_produtos` |
 | Pedidos de compra × Produtos | `itens_pedido_compra` |
+| Combos × Produtos | `combos_produtos` |
+| Vendas × Combos | `vendas_combos` |
 
 O MER e o modelo físico estão em [`docs/Modelagem_Papelaria.pdf`](docs/Modelagem_Papelaria.pdf).
 
@@ -224,9 +233,10 @@ Para criar uma versão nova:
 
 ## Requisitos técnicos atendidos
 
-- **Banco de dados**: 17 tabelas, 4 relacionamentos N:N, chaves estrangeiras, restrições `CHECK`, índices e views.
+- **Banco de dados**: 20 tabelas, 6 relacionamentos N:N, chaves estrangeiras, restrições `CHECK`, índices e views.
 - **Segurança**: SQL sempre parametrizado (`@parametros`), sem concatenar valores digitados.
 - **Transações**: venda, cancelamento e movimentação de estoque são gravados por completo ou desfeitos por completo.
 - **Erros e validações**: tratamento de exceções com mensagens amigáveis; validação de CPF, CNPJ, e-mail e campos obrigatórios.
-- **Consultas e relatórios**: buscas com filtros, consulta de estoque baixo, histórico de vendas, relatório e dashboard.
+- **Consultas e relatórios**: buscas com filtros, consulta de estoque baixo, histórico de vendas, relatório com gráficos e dashboard.
+- **Diferenciais**: dashboard com indicadores, gráficos de vendas, permissões por perfil, exportação para PDF e Excel, tema visual próprio, promoções, combos e kits e auditoria.
 - **Dados de teste**: massa de dados de demonstração em `banco/papelaria.sql`.
