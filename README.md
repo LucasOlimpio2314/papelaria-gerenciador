@@ -33,6 +33,8 @@ O projeto aplica os conteúdos da disciplina:
 |------|----|
 | Lucas Barreto Olimpio | 924100328 |
 
+**Professor:** Arthur Ferreira · **Curso:** Bacharelado em Ciência da Computação · **Unidade:** Campus Memorial
+
 ## Funcionalidades
 
 - **Login** com senha criptografada (SHA-256) e perfis de acesso: Administrador, Gerente, Vendedor e Estoquista.

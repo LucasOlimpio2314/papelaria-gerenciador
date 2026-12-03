@@ -5,7 +5,7 @@ documento corresponda exatamente ao script SQL.
 Uso (PowerShell):
     $env:MYSQL_PWD = "SUA_SENHA"            # senha do root do MySQL
     $env:PAPELARIA_DB = "papelaria"         # banco criado pelo banco/papelaria.sql
-    $env:PAPELARIA_PROFESSOR = "Nome"       # professor da disciplina (capa)
+    $env:PAPELARIA_PROFESSOR = "Nome"       # opcional: troca o professor (padrão: Arthur Ferreira)
     $env:PAPELARIA_REPO = "https://github.com/..."   # opcional, folha de rosto
     python docs/gerar_pdf.py
 """
@@ -405,14 +405,14 @@ def physical_svg():
 # ============================================================================
 AUTOR = "LUCAS BARRETO OLIMPIO"
 RA = "924100328"
-PROFESSOR = os.environ.get("PAPELARIA_PROFESSOR", "")
+PROFESSOR = os.environ.get("PAPELARIA_PROFESSOR", "Arthur Ferreira")
 DISCIPLINA = "Programação Visual"
 CURSO = "Bacharelado em Ciência da Computação"
 UNIDADE = "Campus Memorial"
 PERIODO = "Segundo Semestre de 2026"
 TITULO = "SISTEMA GERENCIADOR DE PAPELARIA"
 SUBTITULO = "MODELAGEM DO BANCO DE DADOS: MER E MODELO FÍSICO"
-REPOSITORIO = os.environ.get("PAPELARIA_REPO", "")
+REPOSITORIO = os.environ.get("PAPELARIA_REPO", "https://github.com/LucasOlimpio2314/papelaria-gerenciador")
 LOGO = (DOCS / "uninove.png").as_uri()
 
 CSS = """
