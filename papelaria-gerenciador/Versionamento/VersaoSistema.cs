@@ -27,7 +27,7 @@ namespace papelaria_gerenciador.Versionamento
         // ======================= VERSÃO DO SISTEMA =======================
         public const int MAIOR = 1;
         public const int MENOR = 1;
-        public const int CORRECAO = 0;
+        public const int CORRECAO = 1;
         // =================================================================
 
         /// <summary>Todas as versões, em ordem crescente.</summary>
@@ -37,6 +37,7 @@ namespace papelaria_gerenciador.Versionamento
             V(1, 0, 1, "Views de consulta: estoque baixo, histórico de vendas e vendas por produto", Versao_1_0_1),
             V(1, 0, 2, "Usuário administrador padrão (admin)", Versao_1_0_2),
             V(1, 1, 0, "Combos e kits: tabelas combos, combos_produtos e vendas_combos", Versao_1_1_0),
+            V(1, 1, 1, "Senhas com PBKDF2-SHA256 e salt: coluna senha_hash ampliada", Versao_1_1_1),
         };
 
         // -----------------------------------------------------------------
@@ -406,6 +407,20 @@ namespace papelaria_gerenciador.Versionamento
                     REFERENCES combos (id_combo) ON UPDATE CASCADE ON DELETE RESTRICT,
                   CONSTRAINT ck_vc_valores CHECK (quantidade > 0 AND preco_unitario >= 0)
                 ) ENGINE=InnoDB
+                """);
+        }
+
+        // -----------------------------------------------------------------
+        // 1.1.1 - 07/12/2026 - Senhas com PBKDF2-SHA256 + salt (antes: SHA-256 puro)
+        //   A coluna passa a caber o formato pbkdf2-sha256$iteracoes$salt$hash.
+        //   Hashes SHA-256 antigos continuam aceitos e viram PBKDF2 no próximo login.
+        // -----------------------------------------------------------------
+        private void Versao_1_1_1()
+        {
+            Sql("""
+                ALTER TABLE usuarios
+                  MODIFY senha_hash VARCHAR(255) NOT NULL
+                  COMMENT 'PBKDF2-SHA256 (pbkdf2-sha256$iter$salt$hash); SHA-256 legado é convertido no 1º login'
                 """);
         }
     }

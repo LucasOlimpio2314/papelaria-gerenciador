@@ -1,4 +1,4 @@
-using MySql.Data.MySqlClient;
+﻿using MySql.Data.MySqlClient;
 using papelaria_gerenciador.Dados;
 using papelaria_gerenciador.Models;
 
@@ -53,12 +53,20 @@ namespace papelaria_gerenciador.DAO
             usuario = null;
             var encontrado = BuscarPorLogin(login.Trim());
 
-            if (encontrado == null ||
-                !Seguranca.HashesIguais(encontrado.SenhaHash, Seguranca.HashSenha(senha)))
+            if (encontrado == null)
+            {
+                Seguranca.SimularVerificacao(senha);
+                return ResultadoLogin.UsuarioOuSenhaInvalidos;
+            }
+
+            if (!Seguranca.VerificarSenha(senha, encontrado.SenhaHash, out var precisaAtualizar))
                 return ResultadoLogin.UsuarioOuSenhaInvalidos;
 
             if (!encontrado.Ativo)
                 return ResultadoLogin.UsuarioInativo;
+
+            if (precisaAtualizar)
+                AtualizarHashLegado(encontrado, senha);
 
             RegistrarLogin(encontrado);
             usuario = encontrado;
@@ -138,6 +146,28 @@ namespace papelaria_gerenciador.DAO
             AuditoriaDAO.Registrar(conexao, transacao, "usuarios", "UPDATE", idUsuario,
                 $"Usuário {(ativo ? "reativado" : "inativado")}: {login}");
             transacao.Commit();
+        }
+
+        /// <summary>
+        /// Converte um hash antigo (SHA-256) para PBKDF2 no primeiro login bem-sucedido.
+        /// Se a coluna ainda não tiver sido ampliada (versão 1.1.1 do banco), o login segue normalmente.
+        /// </summary>
+        private static void AtualizarHashLegado(Usuario usuario, string senha)
+        {
+            try
+            {
+                var novoHash = Seguranca.HashSenha(senha);
+                using var conexao = Conexao.Abrir();
+                using var cmd = new MySqlCommand("UPDATE usuarios SET senha_hash = @hash WHERE id_usuario = @id", conexao);
+                cmd.Parameters.AddWithValue("@hash", novoHash);
+                cmd.Parameters.AddWithValue("@id", usuario.IdUsuario);
+                cmd.ExecuteNonQuery();
+                usuario.SenhaHash = novoHash;
+            }
+            catch (MySqlException)
+            {
+                // Coluna ainda em CHAR(64): mantém o hash antigo até a migração ser aplicada.
+            }
         }
 
         private static void RegistrarLogin(Usuario usuario)

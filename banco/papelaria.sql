@@ -18,7 +18,7 @@ CREATE TABLE usuarios (
   id_usuario    INT UNSIGNED AUTO_INCREMENT,
   nome          VARCHAR(100) NOT NULL,
   login         VARCHAR(40)  NOT NULL,
-  senha_hash    CHAR(64)     NOT NULL COMMENT 'SHA-256 em hexadecimal',
+  senha_hash    VARCHAR(255) NOT NULL COMMENT 'PBKDF2-SHA256 (pbkdf2-sha256$iter$salt$hash); SHA-256 legado é convertido no 1º login',
   perfil        ENUM('ADMIN','GERENTE','VENDEDOR','ESTOQUISTA') NOT NULL DEFAULT 'VENDEDOR',
   ativo         BOOLEAN      NOT NULL DEFAULT TRUE,
   criado_em     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -357,10 +357,10 @@ CREATE TABLE versao_sistema_historico (
   CONSTRAINT pk_versao_historico PRIMARY KEY (id_historico)
 ) ENGINE=InnoDB COMMENT='Log de cada versão executada';
 
--- Este script já entrega o banco na versão 1.1.0 (estrutura + views + admin + combos)
-INSERT INTO versao_sistema (id, maior, menor, correcao) VALUES (1, 1, 1, 0);
+-- Este script já entrega o banco na versão 1.1.1 (estrutura + views + admin + combos + senha PBKDF2)
+INSERT INTO versao_sistema (id, maior, menor, correcao) VALUES (1, 1, 1, 1);
 INSERT INTO versao_sistema_historico (versao, descricao, sucesso, tempo_ms) VALUES
-('1.1.0', 'Banco criado pelo script banco/papelaria.sql', TRUE, 0);
+('1.1.1', 'Banco criado pelo script banco/papelaria.sql', TRUE, 0);
 
 -- =====================================================================
 -- VIEWS de apoio às consultas do sistema

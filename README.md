@@ -1,5 +1,7 @@
 # Sistema Gerenciador de Papelaria
 
+[![CI](https://github.com/LucasOlimpio2314/papelaria-gerenciador/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasOlimpio2314/papelaria-gerenciador/actions/workflows/ci.yml)
+
 Sistema desktop para o dia a dia de uma papelaria: vendas no balcão, controle de estoque, cadastros e relatórios.
 Desenvolvido em **C# Windows Forms (.NET 8)** com banco **MySQL 8** como Atividade Final da disciplina
 **Programação Visual — UNINOVE**.
@@ -37,7 +39,7 @@ O projeto aplica os conteúdos da disciplina:
 
 ## Funcionalidades
 
-- **Login** com senha criptografada (SHA-256) e perfis de acesso: Administrador, Gerente, Vendedor e Estoquista.
+- **Login** com senha protegida por hash PBKDF2-SHA256 com salt e perfis de acesso: Administrador, Gerente, Vendedor e Estoquista.
 - **Início (dashboard)**: vendas do dia e do mês, gráfico das vendas dos últimos 30 dias, produtos que precisam de reposição, últimas vendas e atalhos para as tarefas mais comuns.
 - **Nova venda**:
   - busca por nome ou código de barras, ignorando acentos;
@@ -200,6 +202,12 @@ dotnet run --project papelaria-gerenciador
 
 Ou abra `papelaria-gerenciador.sln` no Visual Studio e pressione `F5`.
 
+### 5. Testes
+
+```powershell
+dotnet test
+```
+
 ### Usuários para teste
 
 | Login | Senha | Perfil | Disponível em |
@@ -234,7 +242,8 @@ Para criar uma versão nova:
 ## Requisitos técnicos atendidos
 
 - **Banco de dados**: 20 tabelas, 6 relacionamentos N:N, chaves estrangeiras, restrições `CHECK`, índices e views.
-- **Segurança**: SQL sempre parametrizado (`@parametros`), sem concatenar valores digitados.
+- **Segurança**: SQL sempre parametrizado (`@parametros`), sem concatenar valores digitados; senhas com PBKDF2-SHA256 (600 mil iterações, salt aleatório) e comparação em tempo constante. Hashes SHA-256 antigos são convertidos sozinhos no próximo login.
+- **Testes automatizados**: xUnit em `papelaria-gerenciador.Tests` (hash de senha, CPF, CNPJ), rodando a cada push no GitHub Actions.
 - **Transações**: venda, cancelamento e movimentação de estoque são gravados por completo ou desfeitos por completo.
 - **Erros e validações**: tratamento de exceções com mensagens amigáveis; validação de CPF, CNPJ, e-mail e campos obrigatórios.
 - **Consultas e relatórios**: buscas com filtros, consulta de estoque baixo, histórico de vendas, relatório com gráficos e dashboard.
