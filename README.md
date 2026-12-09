@@ -31,9 +31,7 @@ O projeto aplica os conteúdos da disciplina:
 
 ## Integrantes
 
-| Nome | RA |
-|------|----|
-| Lucas Barreto Olimpio | 924100328 |
+- Lucas Barreto Olimpio
 
 **Professor:** Arthur Ferreira · **Curso:** Bacharelado em Ciência da Computação · **Unidade:** Campus Memorial
 
