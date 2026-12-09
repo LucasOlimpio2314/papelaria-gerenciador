@@ -418,7 +418,6 @@ def physical_svg():
 # 3) DOCUMENTO (formatação ABNT NBR 14724 / padrão UNINOVE)
 # ============================================================================
 AUTOR = "LUCAS BARRETO OLIMPIO"
-RA = "924100328"
 PROFESSOR = os.environ.get("PAPELARIA_PROFESSOR", "Arthur Ferreira")
 DISCIPLINA = "Programação Visual"
 CURSO = "Bacharelado em Ciência da Computação"
@@ -908,7 +907,7 @@ https://learn.microsoft.com/pt-br/dotnet/desktop/winforms/. Acesso em: 2 dez. 20
 
 def pretextuais(doc):
     prof = PROFESSOR or "[nome do professor]"
-    autor = f"{AUTOR} – RA: {RA}"
+    autor = AUTOR
     repo = f"<p>Repositório: {E(REPOSITORIO)}</p>" if REPOSITORIO else ""
     s = [f"""
 <div class="folha capa">
@@ -934,7 +933,7 @@ def pretextuais(doc):
     <p class="caps negrito espaco-antes">{E(SUBTITULO)}</p>
   </div>
   <div class="bloco nomes" style="top:30mm">
-    <p><span>{E(AUTOR)}</span><span>RA: {E(RA)}</span></p>
+    <p><span>{E(AUTOR)}</span></p>
   </div>
   <div class="bloco" style="top:85mm">
     <div class="natureza">
@@ -958,7 +957,7 @@ def pretextuais(doc):
     <p class="caps negrito">Folha de aprovação</p>
   </div>
   <div class="bloco nomes" style="top:16mm">
-    <p><span>{E(AUTOR)}</span><span>RA: {E(RA)}</span></p>
+    <p><span>{E(AUTOR)}</span></p>
   </div>
   <div class="bloco" style="top:62mm">
     <p class="caps negrito">{E(TITULO)}: {E(SUBTITULO)}</p>
